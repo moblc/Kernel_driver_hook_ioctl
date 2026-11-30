@@ -15,6 +15,7 @@
 #include "comm.h"
 #include "memory.h"
 #include "process.h"
+#include "gyro_shadow.h"
 
 // ============================================================================
 // gyro 风格驱动 v4 —— 全通道空闲自毁 + 时序随机化:
@@ -148,6 +149,34 @@ static void gyro_dispatch(unsigned int cmd, unsigned long arg, bool *hit)
             return;
         *hit = true;
         break;
+
+    case OP_CMD_SHADOW_SET: {
+        // 影子页注册: 页对齐 va + fake 内容指针 (PAGE_SIZE)
+        GYRO_SHADOW sh;
+        if (copy_from_user(&sh, (void __user *)arg, sizeof(sh)) != 0)
+            return;
+        if (sh.magic != MEM_MAGIC)
+            return;
+        if (sh.pid < 1 || !sh.fake_ptr || sh.va == 0)
+            return;
+        if (gyro_shadow_set(sh.pid, sh.va, sh.fake_ptr) == 0)
+            *hit = true;
+        break;
+    }
+
+    case OP_CMD_SHADOW_DEL: {
+        // 影子页撤销: va=0 清全部; 否则清指定页
+        GYRO_SHADOW sh;
+        if (copy_from_user(&sh, (void __user *)arg, sizeof(sh)) != 0)
+            return;
+        if (sh.magic != MEM_MAGIC)
+            return;
+        if (sh.pid < 1)
+            return;
+        if (gyro_shadow_clear(sh.pid, sh.va, sh.va == 0) == 0)
+            *hit = true;
+        break;
+    }
 
     default:
         break;
@@ -322,6 +351,55 @@ static void gyro_cold_expire(struct timer_list *t)
 }
 
 // ---------------------------------------------------------------------------
+// 影子页 fault hook: 挂 __do_page_fault (GKI 5.10 导出, 签名稳定)
+//   int __do_page_fault(unsigned long far, unsigned int esr,
+//                       unsigned long far_el2?...) —— 实际 5.10:
+//   static int __kprobes do_page_fault(unsigned long far, unsigned int esr,
+//                                      struct pt_regs *regs)
+//   kretprobe 在 entry 拿: x0=far(故障虚地址), x1=esr(异常综合码)
+//   取指异常 (EC=0x20/0x21) 且地址命中影子页 -> 切 P_fake+X 并退回其他页
+//   注意: 这里只做查表和 pte 改写(不睡眠), 改不了也没关系 — 用户态会重试
+// ---------------------------------------------------------------------------
+static char *fault_symbol = "__do_page_fault";
+module_param(fault_symbol, charp, 0);
+
+static int gyro_fault_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
+{
+    unsigned long far = regs->regs[0];
+    unsigned int  esr = (unsigned int)regs->regs[1];
+    unsigned int  ec  = (esr >> 26) & 0x3F;   // ESR_EL1.EC
+    struct mm_struct *mm;
+
+    // 只处理取指异常(游戏执行落到被保护的页)
+    if (ec != ESR_EC_INSTR_ABORT_CUR && ec != ESR_EC_INSTR_ABORT_LEC)
+        return 0;
+    if (current_uid().val != 0 || gyro_shadow_count == 0)
+        return 0;
+
+    mm = current->mm;
+    if (!mm)
+        return 0;
+    // 先退回所有处于"执行态"的页 -> 保证自查路径看到 P_real
+    gyro_shadow_demote_others(mm, far);
+    // 若 fault 地址在影子页里: 切到 P_fake + 加 X, 用户态重试后取到改后代码
+    gyro_shadow_on_instr_fault(mm, far);
+    // 不修改返回值 — 若没命中, 内核原本的处理照常进行
+    return 0;
+}
+
+static int gyro_fault_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
+{
+    return 0;
+}
+
+static struct kretprobe gyro_fault_kr = {
+    .handler       = gyro_fault_ret,
+    .entry_handler = gyro_fault_entry,
+    .data_size     = 0,
+    .maxactive     = 32,
+};
+
+// ---------------------------------------------------------------------------
 // 隐藏层: 模块摘除 (lsmod / /proc/modules / /sys/module)
 // 摘除后 rmmod 无法定位本模块 -> exit 永不执行, 卸载需重启
 // ---------------------------------------------------------------------------
@@ -347,6 +425,12 @@ static int __init gyro_init(void)
     gyro_kr.kp.symbol_name = hook_symbol;      // 热通道符号, 唤醒时注册
     gyro_arm_kr.kp.symbol_name = arm_symbol;   // 冷通道符号
 
+    // 影子页 fault hook (常驻, 挂 do_page_fault; 符号缺失时跳过不致命)
+    gyro_fault_kr.kp.symbol_name = fault_symbol;
+    if (register_kretprobe(&gyro_fault_kr) < 0) {
+        // 不阻断加载 — 影子页功能不可用但读写仍正常
+    }
+
     ret = register_kretprobe(&gyro_arm_kr);
     if (ret < 0)
         return ret;
@@ -366,6 +450,8 @@ static void __exit gyro_exit(void)
 {
     if (gyro_hidden)
         return;
+    gyro_shadow_clear_all();            // 释放影子页
+    unregister_kretprobe(&gyro_fault_kr);
     del_timer_sync(&gyro_idle_timer);
     del_timer_sync(&gyro_cold_timer);
     cancel_work_sync(&gyro_arm_work);

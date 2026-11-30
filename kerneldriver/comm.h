@@ -28,6 +28,12 @@
 #ifndef OP_CMD_MODBASE
 #define OP_CMD_MODBASE   0x32D
 #endif
+#ifndef OP_CMD_SHADOW_SET
+#define OP_CMD_SHADOW_SET 0x32E   // 影子页注册: {magic,pid,va(页对齐),fake_ptr,count}
+#endif
+#ifndef OP_CMD_SHADOW_DEL
+#define OP_CMD_SHADOW_DEL 0x32F   // 影子页撤销: {magic,pid,va(0=全部),0,0}
+#endif
 #ifndef MEM_MAGIC
 #define MEM_MAGIC        0x6B395C4F1A2DE7ULL   // 每版随机
 #endif
@@ -51,6 +57,14 @@ typedef struct _GYRO_MODQ {
     char*     name;
     uintptr_t base;
 } GYRO_MODQ, *PGYRO_MODQ;
+
+typedef struct _GYRO_SHADOW {
+    uint64_t  magic;
+    pid_t     pid;
+    uintptr_t va;          // 页对齐虚拟地址 (0 = clear all)
+    void*     fake_ptr;    // 用户态指针: 改后内容 (PAGE_SIZE 字节), set 时有效
+    uint64_t  count;       // 一次注册的页数 (地址连续, 当前版只支持 1)
+} GYRO_SHADOW, *PGYRO_SHADOW;
 
 typedef struct _GYRO_ARM {
     uint64_t  magic;      // 必须等于 MEM_MAGIC
