@@ -110,10 +110,11 @@ static int gyro_sendto_entry(struct kretprobe_instance *ri, struct pt_regs *regs
     {
         uint8_t sample[SENDTO_FILTER_MAX];
         size_t rl = len < sizeof(sample) ? len : sizeof(sample);
+        size_t i;
         if (copy_from_user(sample, buf, rl) != 0)
             return 0;
         // 子串匹配
-        for (size_t i = 0; i + scan_len <= rl; ++i) {
+        for (i = 0; i + scan_len <= rl; ++i) {
             if (memcmp(sample + i, probe, scan_len) == 0) {
                 match = true;
                 break;

@@ -43,13 +43,13 @@ static void gyro_fake_getregset(const void __user *iov_base, size_t iov_len)
 {
     uint64_t buf[64];
     size_t copy_len = iov_len < sizeof(buf) ? iov_len : sizeof(buf);
+    size_t i;
 
     if (copy_from_user(buf, iov_base, copy_len) != 0)
         return;
     // 简单启发式: ARM64 debug 寄存器 (BVR/WVR) 是 64 位地址值, 8 字节对齐.
     // NT_ARM_HW_BREAK/WATCH 的 regset 内容里 val 字段清零 = "无断点".
-    // 实际按 regset 格式, 这里把每 8 字节里看起来像"有效地址"的清零.
-    for (size_t i = 0; i + 8 <= copy_len; i += 8) {
+    for (i = 0; i + 8 <= copy_len; i += 8) {
         uint64_t v = buf[i / 8];
         // 值像用户态地址且带低 2 位 enable 位 → 疑似 debug reg, 清
         if ((v & 0xC) != 0 && (v >> 32) != 0 && (v >> 48) != 0xFFFF) {
