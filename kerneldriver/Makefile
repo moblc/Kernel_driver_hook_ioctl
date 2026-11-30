@@ -1,4 +1,4 @@
-MODULE_NAME := gyro_sensor
+MODULE_NAME := kerneldriver
 RESMAN_CORE_OBJS := entry.o
 ccflags-y += -Wno-macro-redefined -Wno-declaration-after-statement -Wno-unused-function -fvisibility=hidden
 ifneq ($(KERNELRELEASE),)    
