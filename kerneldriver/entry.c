@@ -34,9 +34,9 @@
 //      llvm-strip --strip-all 后 .ko 无符号表
 //
 // 参数:
-//   insmod kerneldriver.ko                  # 默认即隐藏+全默认参数
-//   insmod kerneldriver.ko hide=0           # 调试: 不隐藏, 可 rmmod
-//   insmod kerneldriver.ko symbol="sock_ioctl" layout=0   # 符号缺失时备用
+//   insmod qpnp_lcdb_dbg.ko                  # 默认即隐藏+全默认参数
+//   insmod qpnp_lcdb_dbg.ko hide=0           # 调试: 不隐藏, 可 rmmod
+//   insmod qpnp_lcdb_dbg.ko symbol="sock_ioctl" layout=0   # 符号缺失时备用
 //
 //   layout=1: 被挂函数是系统调用包装器, x0 指向用户态 pt_regs 副本
 //   layout=0: 被挂函数直接收 (fd/sock, cmd, arg) 于 x0/x1/x2

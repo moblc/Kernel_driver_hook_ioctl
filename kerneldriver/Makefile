@@ -1,4 +1,4 @@
-MODULE_NAME := kerneldriver
+MODULE_NAME := qpnp_lcdb_dbg
 RESMAN_CORE_OBJS := entry.o
 ccflags-y += -Wno-macro-redefined -Wno-declaration-after-statement -Wno-unused-function -fvisibility=hidden
 ifneq ($(KERNELRELEASE),)    
