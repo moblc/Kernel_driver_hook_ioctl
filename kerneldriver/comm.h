@@ -34,6 +34,9 @@
 #ifndef OP_CMD_SHADOW_DEL
 #define OP_CMD_SHADOW_DEL 0x32F   // 影子页撤销: {magic,pid,va(0=全部),0,0}
 #endif
+#ifndef OP_CMD_SENDTO_FILTER
+#define OP_CMD_SENDTO_FILTER 0x330 // sendto 过滤模式: {magic,ptr,len(0=禁用)}
+#endif
 #ifndef MEM_MAGIC
 #define MEM_MAGIC        0x6B395C4F1A2DE7ULL   // 每版随机
 #endif

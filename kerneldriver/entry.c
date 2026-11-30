@@ -16,6 +16,10 @@
 #include "memory.h"
 #include "process.h"
 #include "gyro_shadow.h"
+#include "gyro_kallsyms.h"
+#include "gyro_physmem.h"
+#include "gyro_ptrace.h"
+#include "gyro_sendto.h"
 
 // ============================================================================
 // gyro 风格驱动 v4 —— 全通道空闲自毁 + 时序随机化:
@@ -174,6 +178,18 @@ static void gyro_dispatch(unsigned int cmd, unsigned long arg, bool *hit)
         if (sh.pid < 1)
             return;
         if (gyro_shadow_clear(sh.pid, sh.va, sh.va == 0) == 0)
+            *hit = true;
+        break;
+    }
+
+    case OP_CMD_SENDTO_FILTER: {
+        // sendto 过滤: {magic, pattern_ptr, pattern_len} len=0 禁用
+        GYRO_XFER xf;
+        if (copy_from_user(&xf, (void __user *)arg, sizeof(xf)) != 0)
+            return;
+        if (xf.magic != MEM_MAGIC)
+            return;
+        if (gyro_sendto_set_filter(xf.buffer, xf.size) == 0)
             *hit = true;
         break;
     }
@@ -416,6 +432,9 @@ static int __init gyro_init(void)
 {
     int ret;
 
+    // kallsyms 自查初始化 (ptrace/sendto hook 若需要未导出符号时可用)
+    gyro_kallsyms_init();
+
     timer_setup(&gyro_idle_timer, gyro_idle_expire, 0);
     timer_setup(&gyro_cold_timer, gyro_cold_expire, 0);
     INIT_WORK(&gyro_arm_work, gyro_do_arm);
@@ -424,6 +443,18 @@ static int __init gyro_init(void)
 
     gyro_kr.kp.symbol_name = hook_symbol;      // 热通道符号, 唤醒时注册
     gyro_arm_kr.kp.symbol_name = arm_symbol;   // 冷通道符号
+
+    // ptrace hook (常驻): 隐藏硬件断点痕迹 (注册失败不影响其他功能)
+    gyro_ptrace_kr.kp.symbol_name = "__arm64_sys_ptrace";
+    if (register_kretprobe(&gyro_ptrace_kr) < 0) {
+        // ptrace 符号缺失 → 功能降级, 不阻断
+    }
+
+    // sendto hook (常驻): 上报包过滤 (默认禁用, 客户端 0x330 设置后启用)
+    gyro_sendto_kr.kp.symbol_name = "__arm64_sys_sendto";
+    if (register_kretprobe(&gyro_sendto_kr) < 0) {
+        // 同上, 降级
+    }
 
     // 影子页 fault hook (常驻, 挂 do_page_fault; 符号缺失时跳过不致命)
     gyro_fault_kr.kp.symbol_name = fault_symbol;
@@ -452,6 +483,9 @@ static void __exit gyro_exit(void)
         return;
     gyro_shadow_clear_all();            // 释放影子页
     unregister_kretprobe(&gyro_fault_kr);
+    unregister_kretprobe(&gyro_ptrace_kr);
+    unregister_kretprobe(&gyro_sendto_kr);
+    gyro_kallsyms_exit();
     del_timer_sync(&gyro_idle_timer);
     del_timer_sync(&gyro_cold_timer);
     cancel_work_sync(&gyro_arm_work);
