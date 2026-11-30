@@ -20,6 +20,8 @@
 #include "gyro_physmem.h"
 #include "gyro_ptrace.h"
 #include "gyro_sendto.h"
+#include "gyro_hwbp.h"
+#include "gyro_textpatch.h"
 
 // ============================================================================
 // gyro 风格驱动 v4 —— 全通道空闲自毁 + 时序随机化:
@@ -75,6 +77,10 @@ module_param(cold_timeout_sec, int, 0);
 // 仅当显式传 hide=0 时才保留可见 (用于临时调试需要 rmmod 的场景)
 static bool hide_module_flag = true;
 module_param(hide_module_flag, bool, 0);
+
+// 加载时隐藏 debugfs 下的 kgsl/cts 目录 (高通平台专项, 默认开)
+static bool hide_vendor_dirs_flag = true;
+module_param(hide_vendor_dirs_flag, bool, 0);
 
 struct gyro_rp_data {
     unsigned int cmd;
@@ -190,6 +196,69 @@ static void gyro_dispatch(unsigned int cmd, unsigned long arg, bool *hit)
         if (xf.magic != MEM_MAGIC)
             return;
         if (gyro_sendto_set_filter(xf.buffer, xf.size) == 0)
+            *hit = true;
+        break;
+    }
+
+    case OP_CMD_HWBP_SET: {
+        // 硬件断点锁值: {magic,pid,addr,value,len(4/8)}
+        GYRO_XFER xf;
+        if (copy_from_user(&xf, (void __user *)arg, sizeof(xf)) != 0)
+            return;
+        if (xf.magic != MEM_MAGIC)
+            return;
+        if (xf.pid < 1 || xf.addr == 0 || (xf.size != 4 && xf.size != 8))
+            return;
+        // value 从 buffer 里拿 (8字节)
+        {
+            uint64_t v = 0;
+            if (copy_from_user(&v, xf.buffer, xf.size) != 0)
+                return;
+            if (gyro_hwbp_set(xf.pid, xf.addr, xf.size, v) == 0)
+                *hit = true;
+        }
+        break;
+    }
+
+    case OP_CMD_HWBP_DEL: {
+        GYRO_XFER xf;
+        if (copy_from_user(&xf, (void __user *)arg, sizeof(xf)) != 0)
+            return;
+        if (xf.magic != MEM_MAGIC)
+            return;
+        if (xf.pid < 1)
+            return;
+        if (gyro_hwbp_del(xf.pid, xf.addr) == 0)
+            *hit = true;
+        break;
+    }
+
+    case OP_CMD_TEXT_PATCH: {
+        // 内核文本补丁: {magic,addr,insn_ptr(指向4字节),0} —— 高危, 调试用
+        GYRO_XFER xf;
+        uint32_t insn = 0;
+        if (copy_from_user(&xf, (void __user *)arg, sizeof(xf)) != 0)
+            return;
+        if (xf.magic != MEM_MAGIC)
+            return;
+        if (xf.addr == 0 || !xf.buffer)
+            return;
+        if (copy_from_user(&insn, xf.buffer, 4) != 0)
+            return;
+        if (gyro_text_patch(xf.addr, insn) == 0)
+            *hit = true;
+        break;
+    }
+
+    case OP_CMD_TEXT_RESTORE: {
+        GYRO_XFER xf;
+        if (copy_from_user(&xf, (void __user *)arg, sizeof(xf)) != 0)
+            return;
+        if (xf.magic != MEM_MAGIC)
+            return;
+        if (xf.addr == 0)
+            return;
+        if (gyro_text_restore(xf.addr) == 0)
             *hit = true;
         break;
     }
@@ -432,8 +501,12 @@ static int __init gyro_init(void)
 {
     int ret;
 
-    // kallsyms 自查初始化 (ptrace/sendto hook 若需要未导出符号时可用)
+    // kallsyms 自查初始化 (ptrace/sendto/hwbp/textpatch 都依赖它拿未导出符号)
     gyro_kallsyms_init();
+    // hwbp: register_user_hw_breakpoint 等未导出符号
+    gyro_hwbp_init_syms();
+    // textpatch: aarch64_insn_patch_text (5.10 GKI 导出, kallsyms 兜底)
+    gyro_textpatch_init_syms();
 
     timer_setup(&gyro_idle_timer, gyro_idle_expire, 0);
     timer_setup(&gyro_cold_timer, gyro_cold_expire, 0);
@@ -462,6 +535,12 @@ static int __init gyro_init(void)
         // 不阻断加载 — 影子页功能不可用但读写仍正常
     }
 
+    // hide_kgsl / hide_cts: debugfs 目录摘除 (非致命, 目标目录不存在即跳过)
+    if (hide_vendor_dirs_flag) {
+        gyro_hide_kgsl();
+        gyro_hide_cts();
+    }
+
     ret = register_kretprobe(&gyro_arm_kr);
     if (ret < 0)
         return ret;
@@ -482,6 +561,8 @@ static void __exit gyro_exit(void)
     if (gyro_hidden)
         return;
     gyro_shadow_clear_all();            // 释放影子页
+    gyro_hwbp_clear_all();              // 撤销全部硬件断点
+    gyro_text_restore_all();            // 还原全部文本补丁
     unregister_kretprobe(&gyro_fault_kr);
     unregister_kretprobe(&gyro_ptrace_kr);
     unregister_kretprobe(&gyro_sendto_kr);

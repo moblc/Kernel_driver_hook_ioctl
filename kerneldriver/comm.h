@@ -37,6 +37,18 @@
 #ifndef OP_CMD_SENDTO_FILTER
 #define OP_CMD_SENDTO_FILTER 0x330 // sendto 过滤模式: {magic,ptr,len(0=禁用)}
 #endif
+#ifndef OP_CMD_HWBP_SET
+#define OP_CMD_HWBP_SET 0x331     // 硬件断点锁值: {magic,pid,addr,value8,len}
+#endif
+#ifndef OP_CMD_HWBP_DEL
+#define OP_CMD_HWBP_DEL 0x332     // 硬件断点撤销: {magic,pid,addr(0=全部),0,0}
+#endif
+#ifndef OP_CMD_TEXT_PATCH
+#define OP_CMD_TEXT_PATCH 0x333   // 内核文本补丁: {magic,addr,insn_ptr(4字节),0}
+#endif
+#ifndef OP_CMD_TEXT_RESTORE
+#define OP_CMD_TEXT_RESTORE 0x334 // 补丁恢复: {magic,addr,0,0,0}
+#endif
 #ifndef MEM_MAGIC
 #define MEM_MAGIC        0x6B395C4F1A2DE7ULL   // 每版随机
 #endif
