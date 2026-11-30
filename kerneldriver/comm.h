@@ -35,6 +35,7 @@
 
 #define GYRO_SUB_ARM     1   // 冷通道: 唤醒热通道
 #define GYRO_SUB_DISARM  2   // 冷通道: 休眠热通道
+#define GYRO_SUB_PING    3   // 冷通道: 心跳续期(不改变热通道状态)
 
 typedef struct _GYRO_XFER {
     uint64_t  magic;      // 必须等于 MEM_MAGIC, 否则忽略
