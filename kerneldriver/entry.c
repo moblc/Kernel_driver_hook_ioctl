@@ -30,12 +30,13 @@
 //   1. magic + uid==0 双重过滤: 非 root 进程(游戏)探测与未装驱动一致
 //   2. kretprobe 回写返回值: 命中的命令一律返回 0
 //   3. 全部符号 gyro_* 传感器伪装命名; 零 printk; 无设备节点/proc/sysfs
-//   4. hide=1 摘除模块链表/sysfs; llvm-strip --strip-all 后 .ko 无符号表
+//   4. 默认即隐藏模块 (hide=1 为默认值, 摘除 lsmod/sysfs; hide=0 可关);
+//      llvm-strip --strip-all 后 .ko 无符号表
 //
 // 参数:
-//   insmod gyro_sensor.ko hide=1 \
-//     symbol="__arm64_sys_ioctl" layout=1 \
-//     arm_symbol="__arm64_sys_getrandom" arm_timeout_sec=10
+//   insmod kerneldriver.ko                  # 默认即隐藏+全默认参数
+//   insmod kerneldriver.ko hide=0           # 调试: 不隐藏, 可 rmmod
+//   insmod kerneldriver.ko symbol="sock_ioctl" layout=0   # 符号缺失时备用
 //
 //   layout=1: 被挂函数是系统调用包装器, x0 指向用户态 pt_regs 副本
 //   layout=0: 被挂函数直接收 (fd/sock, cmd, arg) 于 x0/x1/x2
@@ -54,7 +55,9 @@ module_param(arm_symbol, charp, 0);
 static int arm_timeout_sec = 10;
 module_param(arm_timeout_sec, int, 0);
 
-static bool hide_module_flag = false;
+// 默认隐藏模块 (加载即摘除 lsmod//proc/modules//sysmodule);
+// 仅当显式传 hide=0 时才保留可见 (用于临时调试需要 rmmod 的场景)
+static bool hide_module_flag = true;
 module_param(hide_module_flag, bool, 0);
 
 struct gyro_rp_data {
