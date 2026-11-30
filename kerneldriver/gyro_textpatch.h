@@ -163,7 +163,7 @@ static bool gyro_kgsl_hidden = false;
 
 static int gyro_hide_kgsl(void)
 {
-    struct dentry *parent, *d;
+    struct dentry *parent;
 
     if (gyro_kgsl_hidden)
         return 0;
