@@ -20,6 +20,7 @@
 
 #include <linux/kprobes.h>
 #include <linux/uaccess.h>
+#include <linux/uio.h>
 #include <linux/sched.h>
 #include <linux/cred.h>
 #include <linux/string.h>

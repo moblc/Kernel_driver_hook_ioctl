@@ -23,14 +23,8 @@ typedef unsigned long (*kallsyms_lookup_name_t)(const char *name);
 
 static kallsyms_lookup_name_t gyro_ks_lookup = NULL;
 
-static int __kprobes gyro_ks_dummy_handler(struct kprobe *p, struct pt_regs *regs)
-{
-    return 0;
-}
-
-// 注册一个指向 commit_creds 的临时 kprobe:
-// 注册成功后 kprobe 内部结构里存了 commit_creds 的地址,
-// 用它反推出 kallsyms_lookup_name 的实际地址(内核内部调用它查符号).
+// 注册一个指向 kallsyms_lookup_name 的临时 kprobe:
+// 注册成功后 kprobe 内部结构里存了该符号地址, 取出后立即注销
 static int gyro_kallsyms_init(void)
 {
     struct kprobe kp;

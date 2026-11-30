@@ -413,6 +413,8 @@ static void gyro_do_disarm(struct work_struct *w)
 }
 
 // 冷通道自毁: 卸掉冷通道 kretprobe -> 内核 kprobe 注册表完全清空
+static bool gyro_cold_dead = false;
+
 static void gyro_do_cold_disarm(struct work_struct *w)
 {
     mutex_lock(&gyro_state_lock);
@@ -422,6 +424,7 @@ static void gyro_do_cold_disarm(struct work_struct *w)
     }
     mutex_unlock(&gyro_state_lock);
     unregister_kretprobe(&gyro_arm_kr);
+    gyro_cold_dead = true;
 }
 
 static void gyro_idle_expire(struct timer_list *t)
@@ -436,16 +439,15 @@ static void gyro_cold_expire(struct timer_list *t)
 }
 
 // ---------------------------------------------------------------------------
-// 影子页 fault hook: 挂 __do_page_fault (GKI 5.10 导出, 签名稳定)
-//   int __do_page_fault(unsigned long far, unsigned int esr,
-//                       unsigned long far_el2?...) —— 实际 5.10:
-//   static int __kprobes do_page_fault(unsigned long far, unsigned int esr,
-//                                      struct pt_regs *regs)
-//   kretprobe 在 entry 拿: x0=far(故障虚地址), x1=esr(异常综合码)
-//   取指异常 (EC=0x20/0x21) 且地址命中影子页 -> 切 P_fake+X 并退回其他页
-//   注意: 这里只做查表和 pte 改写(不睡眠), 改不了也没关系 — 用户态会重试
+// 影子页 fault hook:
+//   5.10 arm64 的 do_page_fault 标了 __kprobes(黑名单, kprobe 挂不上),
+//   但 do_mem_abort 是普通函数(异常表入口), 签名相同:
+//     do_mem_abort(unsigned long far, unsigned int esr, struct pt_regs *regs)
+//   entry 拿: x0=far(故障虚地址), x1=esr(异常综合码)
+//   取指异常 (EC=0x20/0x21) 且地址命中影子页 -> 切 P_fake
+//   ⚠ fault 的 current 是游戏进程(uid!=0) → 这里绝不能做 uid 过滤
 // ---------------------------------------------------------------------------
-static char *fault_symbol = "__do_page_fault";
+static char *fault_symbol = "do_mem_abort";
 module_param(fault_symbol, charp, 0);
 
 static int gyro_fault_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
@@ -455,20 +457,18 @@ static int gyro_fault_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
     unsigned int  ec  = (esr >> 26) & 0x3F;   // ESR_EL1.EC
     struct mm_struct *mm;
 
-    // 只处理取指异常(游戏执行落到被保护的页)
+    // 只处理取指异常(执行落到被保护的页)
     if (ec != ESR_EC_INSTR_ABORT_CUR && ec != ESR_EC_INSTR_ABORT_LEC)
         return 0;
-    if (current_uid().val != 0 || gyro_shadow_count == 0)
+    if (gyro_shadow_count == 0)
         return 0;
 
     mm = current->mm;
     if (!mm)
         return 0;
-    // 先退回所有处于"执行态"的页 -> 保证自查路径看到 P_real
-    gyro_shadow_demote_others(mm, far);
-    // 若 fault 地址在影子页里: 切到 P_fake + 加 X, 用户态重试后取到改后代码
+    // 命中影子页: 内部先把其它执行态页退回 P_real, 再切目标页到 P_fake
     gyro_shadow_on_instr_fault(mm, far);
-    // 不修改返回值 — 若没命中, 内核原本的处理照常进行
+    // 不修改返回值 — 未命中时内核原本的处理照常进行
     return 0;
 }
 
@@ -578,7 +578,8 @@ static void __exit gyro_exit(void)
         unregister_kretprobe(&gyro_kr);
     }
     mutex_unlock(&gyro_state_lock);
-    unregister_kretprobe(&gyro_arm_kr);
+    if (!gyro_cold_dead)              // 冷通道自毁过就不再重复卸
+        unregister_kretprobe(&gyro_arm_kr);
 }
 
 module_init(gyro_init);

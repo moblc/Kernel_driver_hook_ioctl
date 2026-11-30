@@ -30,10 +30,17 @@
 #include <linux/uaccess.h>
 #include <linux/slab.h>
 #include <linux/string.h>
+#include <linux/version.h>
 #include <linux/debugfs.h>
 #include <linux/dcache.h>
-#include <asm/insn.h>
 #include "gyro_kallsyms.h"
+
+// dentry 子链表字段: 5.9+ 是 d_child 直属成员, 更早版本在 union d_u 里
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
+#define GYRO_D_CHILD(d) (&(d)->d_child)
+#else
+#define GYRO_D_CHILD(d) (&(d)->d_u.d_child)
+#endif
 
 // ---------------------------------------------------------------------------
 // 功能 A: 文本补丁框架
@@ -174,7 +181,7 @@ static int gyro_hide_kgsl(void)
 
     // 从父目录的子链表摘除 + d_drop: debugfs 里立刻不可见
     spin_lock(&parent->d_lock);
-    list_del_init(&parent->d_child);
+    list_del_init(GYRO_D_CHILD(parent));
     spin_unlock(&parent->d_lock);
     d_drop(parent);
 
@@ -207,7 +214,7 @@ static int gyro_hide_cts(void)
         return -ENOENT;   // 设备上可能没有 cts 目录, 非致命
 
     spin_lock(&d->d_lock);
-    list_del_init(&d->d_child);
+    list_del_init(GYRO_D_CHILD(d));
     spin_unlock(&d->d_lock);
     d_drop(d);
 
