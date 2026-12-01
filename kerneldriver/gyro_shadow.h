@@ -4,6 +4,10 @@
 // 修正:
 //   - pte_clear_exec_bit/PTE_X/PTE_FLAGS_RW 是 x86 宏 → 改 arm64 PTE_UXN
 //   - vma_find() 5.10 不存在 → find_vma()
+//   - set_pte_at() 在 CONFIG_ARM64_MTE 内核内联引入未导出的 mte_sync_tags
+//     → modpost 报 undefined; 全部改 set_pte() (纯写入, 零外部符号)
+//   - pte 切换后必须 flush_tlb_page (按 ASID+地址 IS 广播),
+//     否则取指重试命中缓存的旧权限条目 → 死循环 instruction abort
 // ============================================================================
 #ifndef __GYRO_SHADOW_H__
 #define __GYRO_SHADOW_H__
@@ -128,7 +132,8 @@ static int gyro_shadow_set(pid_t pid, uintptr_t va, const void __user *fake_cont
     orig = *ptep;
     sp->orig_pte = orig;                        // 备份原始 pte (未加 UXN)
     // 改写: 原物理页 + PTE_UXN → 用户态执行到此页触发 instruction abort
-    set_pte_at(mm, va, ptep, __pte(pte_val(orig) | PTE_UXN));
+    // set_pte_at 在 MTE 内核会内联 mte_sync_tags(未导出) → 用 set_pte
+    set_pte(ptep, __pte(pte_val(orig) | PTE_UXN));
     dsb(ishst);
     spin_unlock(&mm->page_table_lock);
 
@@ -189,11 +194,17 @@ static bool gyro_shadow_on_instr_fault(struct mm_struct *mm, uintptr_t addr)
         spin_lock(&mm->page_table_lock);
         ptep = gyro_shadow_find_pte(mm, sp->va);
         if (ptep && pte_present(*ptep)) {
-            set_pte_at(mm, sp->va, ptep, sp->orig_pte);
+            set_pte(ptep, sp->orig_pte);
             dsb(ishst);
         }
         spin_unlock(&mm->page_table_lock);
         sp->exec_mode = false;
+        // 刷 TLB: 执行态页退回 P_real 后, 旧执行条目必须失效
+        {
+            struct vm_area_struct *vma = find_vma(mm, sp->va);
+            if (vma)
+                flush_tlb_page(vma, sp->va);
+        }
     }
     // 3. 切目标页到 P_fake + 恢复执行权限
     spin_lock(&mm->page_table_lock);
@@ -202,10 +213,16 @@ static bool gyro_shadow_on_instr_fault(struct mm_struct *mm, uintptr_t addr)
         pte_t new_pte = __pte(
             ((pte_val(target->orig_pte) & ~GYRO_PTE_PFN_MASK) |
              (target->pa_fake & GYRO_PTE_PFN_MASK)) & ~PTE_UXN);
-        set_pte_at(mm, target->va, ptep, new_pte);
+        set_pte(ptep, new_pte);
         dsb(ishst);
-        target->exec_mode = true;
         spin_unlock(&mm->page_table_lock);
+        // 刷 TLB: 否则取指重试命中缓存的 UXN 条目 → 死循环 abort
+        {
+            struct vm_area_struct *vma = find_vma(mm, target->va);
+            if (vma)
+                flush_tlb_page(vma, target->va);
+        }
+        target->exec_mode = true;
         spin_unlock_irqrestore(&gyro_shadow_lock, flags);
         return true;
     }
@@ -243,10 +260,16 @@ static int gyro_shadow_clear(pid_t pid, uintptr_t va, bool clear_all)
         spin_lock(&mm->page_table_lock);
         ptep = gyro_shadow_find_pte(mm, sp->va);
         if (ptep && pte_present(*ptep)) {
-            set_pte_at(mm, sp->va, ptep, sp->orig_pte);
+            set_pte(ptep, sp->orig_pte);
             dsb(ishst);
         }
         spin_unlock(&mm->page_table_lock);
+        // 刷 TLB: 恢复原 pte 后旧条目失效
+        {
+            struct vm_area_struct *vma = find_vma(mm, sp->va);
+            if (vma)
+                flush_tlb_page(vma, sp->va);
+        }
         fake_pg = pfn_to_page(sp->pa_fake >> PAGE_SHIFT);
         sp->exec_mode = false;
         sp->used = false;
