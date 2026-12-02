@@ -35,8 +35,9 @@
 #include <linux/dcache.h>
 #include "gyro_kallsyms.h"
 
-// dentry 子链表字段: 5.9+ 是 d_child 直属成员, 更早版本在 union d_u 里
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
+// dentry 子链表字段: GKI 5.4/5.10/5.15 实测 d_child 均为直属成员
+// (Al Viro dcache 重构在 GKI 全系内核回移/前置), <5.4 的老内核才在 union d_u 里
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
 #define GYRO_D_CHILD(d) (&(d)->d_child)
 #else
 #define GYRO_D_CHILD(d) (&(d)->d_u.d_child)
