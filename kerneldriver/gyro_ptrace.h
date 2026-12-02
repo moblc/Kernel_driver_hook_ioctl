@@ -56,7 +56,8 @@ static void gyro_fake_getregset(const void __user *iov_base, size_t iov_len)
             buf[i / 8] = 0;
         }
     }
-    copy_to_user((void __user *)iov_base, buf, copy_len);
+    if (copy_to_user((void __user *)iov_base, buf, copy_len) != 0)
+        return;   // 写回失败: 缓冲区保留内核原始输出, 不再处理
 }
 
 // ---------------------------------------------------------------------------

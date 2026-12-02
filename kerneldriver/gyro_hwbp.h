@@ -80,11 +80,14 @@ static int gyro_hwbp_triggered(struct perf_event *evt,
         return 0;
     }
     // PAN: 不能直接解引用用户地址; copy_to_user 在异常上下文合法且不睡眠
-    if (e->len == 8)
-        copy_to_user((void __user *)e->addr, &e->value, 8);
-    else if (e->len == 4) {
+    // 写失败: 本轮放弃, 游戏下次写该地址时观察点再次触发重写
+    if (e->len == 8) {
+        if (copy_to_user((void __user *)e->addr, &e->value, 8))
+            ;   // ignore: best-effort
+    } else if (e->len == 4) {
         uint32_t v32 = (uint32_t)e->value;
-        copy_to_user((void __user *)e->addr, &v32, 4);
+        if (copy_to_user((void __user *)e->addr, &v32, 4))
+            ;   // ignore: best-effort
     }
     spin_unlock_irqrestore(&gyro_hwbp_lock, flags);
     return 0;
