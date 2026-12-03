@@ -13,6 +13,32 @@
 
 使用`dmesg`查看驱动日志
 
+### dev-gt 通道保护
+
+当前 `dev-gt` 版本保留两级唤醒、随机空闲超时、零日志、模块隐藏和构建后 strip。额外的入口保护包括：
+
+- 只接受初始 user namespace 中 uid/euid 均为 0 的调用者；
+- 握手参数必须同时匹配 `MEM_MAGIC` 和 `GYRO_ABI_VERSION`，错误握手按普通 `ioctl` 放行；
+- 读写请求检查 PID、长度和地址回绕，任一页访问失败时不伪造成功返回；
+- 生成模块时移除 `.comment` 编译器元数据，减少不必要的构建路径泄漏。
+
+### 5.10 样本措施的适配范围
+
+`kerneldriver/` 现在按功能拆分了样本中可移植的部分：
+
+- `kallsyms.c`：通过一次性 kprobe 解析未导出的符号，不保留解析探针；
+- `sensor.c`：可选 `__arm64_sys_sendto` kretprobe，按 104 字节事件修改陀螺仪两个轴，配置由 `OP_CMD_GYRO_CONFIG` 传入；
+- `ptrace_spoof.c`：按 ARM64 正确的 `ptrace(request,pid,addr,data)` 参数布局伪装 `NT_ARM_HW_BREAK/WATCH`，返回空寄存器集合；
+- `shadow.c`：保存目标页原始 PTE、设置 UXN、记录命中并在可用时修改通用寄存器；只有 `shadow_fault_hook=1` 且 `do_mem_abort` 探针注册成功时才接受 shadow 请求，避免把普通执行流单独变成 SIGSEGV；
+- `hwbreak.c`：通过动态解析的 perf 硬件断点 API 管理断点，目标内核未导出接口时返回 `-EOPNOTSUPP`；
+- `hide_gpu.c`：针对可配置 Mali debugfs 根目录/中间目录摘除指定 PID dentry。KGSL 的 `kernfs_node` 红黑树布局属于私有 ABI，未对 5.4/5.10/5.15 强行写死。
+
+辅助探针只在热通道唤醒后注册，休眠或冷通道超时会统一注销并清理 PTE、perf event 和 dentry 引用。能力可通过 `OP_CMD_CAPS` 查询；内存访问策略可用模块参数 `memory_mode=0..4` 选择 linear/kmap/vmap/ioremap/PTE 兼容回退。当前 shadow fault 路径只做 UXN 命中记录和通用寄存器覆盖，没有搬入样本的完整 ARM64 指令模拟器，因此不应在未验证的设备上开启。
+
+这些适配保留了样本的行为边界，但没有复制样本的 ARM64 inline trampoline 或 CFI 指令改写：样本这两部分依赖 5.10.237 的私有布局，直接搬运会让 5.4/5.15 构建和卸载都不可靠。
+
+模块参数兼容旧调用方式：`hide=0`、`symbol=...`、`layout=0` 都可直接使用；`shadow_fault_hook=1` 和 `gpu_debugfs_root/gpu_debugfs_group` 只应在对应设备布局确认后启用。这些是入口和产物收敛措施，不等同于对 Android 内核 ABI 的兼容性证明；应在对应内核树中编译并用目标设备验证。
+
 Google官方编译内核教程(只提供GKI内核编译)：`https://source.android.com/docs/setup/build/building-kernels?hl=zh-cn`
 
 本项目参考：https://github.com/Jiang-Night/Kernel_driver_hack

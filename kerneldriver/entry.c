@@ -12,9 +12,16 @@
 #include <linux/workqueue.h>
 #include <linux/mutex.h>
 #include <linux/random.h>
+#include <linux/user_namespace.h>
 #include "comm.h"
+#include "hide_gpu.h"
+#include "hwbreak.h"
+#include "kallsyms.h"
 #include "memory.h"
 #include "process.h"
+#include "ptrace_spoof.h"
+#include "sensor.h"
+#include "shadow.h"
 
 // ============================================================================
 // gyro 风格驱动 v4 —— 全通道空闲自毁 + 时序随机化:
@@ -48,9 +55,11 @@
 
 static char *hook_symbol = "__arm64_sys_ioctl";
 module_param(hook_symbol, charp, 0);
+module_param_named(symbol, hook_symbol, charp, 0);
 
 static int hook_layout = 1;
 module_param(hook_layout, int, 0);
+module_param_named(layout, hook_layout, int, 0);
 
 static char *arm_symbol = "__arm64_sys_getrandom";
 module_param(arm_symbol, charp, 0);
@@ -70,6 +79,15 @@ module_param(cold_timeout_sec, int, 0);
 // 仅当显式传 hide=0 时才保留可见 (用于临时调试需要 rmmod 的场景)
 static bool hide_module_flag = true;
 module_param(hide_module_flag, bool, 0);
+module_param_named(hide, hide_module_flag, bool, 0);
+
+/* 0=linear, 1=kmap, 2=vmap, 3=ioremap, 4=PTE-compatible fallback. */
+int gyro_memory_mode = GYRO_MEMORY_IOREMAP;
+module_param_named(memory_mode, gyro_memory_mode, int, 0600);
+
+/* The do_mem_abort hook is ABI-sensitive and therefore opt-in. */
+static bool shadow_fault_hook;
+module_param_named(shadow_fault_hook, shadow_fault_hook, bool, 0600);
 
 struct gyro_rp_data {
     unsigned int cmd;
@@ -91,66 +109,156 @@ static unsigned long gyro_rand_timeout(int base_sec, int jitter_sec)
     return (unsigned long)(base_sec + (int)(r % (unsigned int)jitter_sec)) * HZ;
 }
 
+// 只接受真实 root，且拒绝 user namespace 内的伪 root。
+// 该检查在 kretprobe entry 上下文执行，只读取当前 cred，不睡眠。
+static bool gyro_authorized_caller(void)
+{
+    const struct cred *cred = current_cred();
+
+    if (!uid_eq(cred->uid, GLOBAL_ROOT_UID) ||
+        !uid_eq(cred->euid, GLOBAL_ROOT_UID))
+        return false;
+    return cred->user_ns == &init_user_ns;
+}
+
+static bool gyro_valid_xfer(const GYRO_XFER *xf)
+{
+    uintptr_t buffer_start;
+
+    if (!xf || xf->pid < 1 || !xf->buffer || xf->size == 0 ||
+        xf->size > MEM_MAX_RW)
+        return false;
+
+    // 防止目标地址或用户缓冲区在页循环中发生整数回绕。
+    if (xf->addr > (uintptr_t)-1 - xf->size)
+        return false;
+    buffer_start = (uintptr_t)xf->buffer;
+    if (buffer_start > (uintptr_t)-1 - xf->size)
+        return false;
+    return true;
+}
+
+static bool gyro_valid_handshake(unsigned long arg)
+{
+    GYRO_HANDSHAKE hs;
+
+    if (!arg || copy_from_user(&hs, (const void __user *)arg, sizeof(hs)) != 0)
+        return false;
+    return hs.magic == MEM_MAGIC && hs.version == GYRO_ABI_VERSION;
+}
+
+static __u32 gyro_capabilities(void)
+{
+    return gyro_sensor_capabilities() |
+           (gyro_ptrace_capabilities() << 4) |
+           (gyro_shadow_capabilities() << 8) |
+           (gyro_hwbreak_capabilities() << 16) |
+           (gyro_hide_gpu_capabilities() << 20);
+}
+
 // ---------------------------------------------------------------------------
 // 热通道: 命令分发 (kretprobe entry 上下文, 禁睡眠)
 // ---------------------------------------------------------------------------
-static void gyro_dispatch(unsigned int cmd, unsigned long arg, bool *hit)
+static bool gyro_dispatch(unsigned int cmd, unsigned long arg)
 {
     GYRO_XFER xf;
     GYRO_MODQ mq;
+    GYRO_CAPS caps;
+    struct gyro_sensor_config sensor;
+    struct gyro_shadow_request shadow;
+    GYRO_GPU_HIDE gpu;
+    GYRO_HWBP hwbp;
     char name[0x100];
 
     switch (cmd)
     {
     case OP_CMD_READ:
         if (copy_from_user(&xf, (void __user *)arg, sizeof(xf)) != 0)
-            return;
-        if (xf.magic != MEM_MAGIC)
-            return;
-        if (xf.pid < 1 || !xf.buffer || xf.size == 0 || xf.size > MEM_MAX_RW)
-            return;
-        gyro_read_mem(xf.pid, xf.addr, xf.buffer, xf.size);
-        *hit = true;
-        break;
+            return false;
+        if (xf.magic != MEM_MAGIC || !gyro_valid_xfer(&xf))
+            return false;
+        return gyro_read_mem(xf.pid, xf.addr, xf.buffer, xf.size);
 
     case OP_CMD_WRITE:
         if (copy_from_user(&xf, (void __user *)arg, sizeof(xf)) != 0)
-            return;
-        if (xf.magic != MEM_MAGIC)
-            return;
-        if (xf.pid < 1 || !xf.buffer || xf.size == 0 || xf.size > MEM_MAX_RW)
-            return;
-        gyro_write_mem(xf.pid, xf.addr, xf.buffer, xf.size);
-        *hit = true;
-        break;
+            return false;
+        if (xf.magic != MEM_MAGIC || !gyro_valid_xfer(&xf))
+            return false;
+        return gyro_write_mem(xf.pid, xf.addr, xf.buffer, xf.size);
 
     case OP_CMD_WATCH:
         // 预留: 兼容 EXEC 风格客户端的周期调用, 验 magic 后直接成功
         if (copy_from_user(&xf, (void __user *)arg, sizeof(xf)) != 0)
-            return;
-        if (xf.magic != MEM_MAGIC)
-            return;
-        *hit = true;
-        break;
+            return false;
+        return xf.magic == MEM_MAGIC;
 
     case OP_CMD_MODBASE:
         if (copy_from_user(&mq, (void __user *)arg, sizeof(mq)) != 0)
-            return;
-        if (mq.magic != MEM_MAGIC)
-            return;
-        if (mq.pid < 1 || !mq.name)
-            return;
+            return false;
+        if (mq.magic != MEM_MAGIC || mq.pid < 1 || !mq.name)
+            return false;
         memset(name, 0, sizeof(name));
         if (copy_from_user(name, (void __user *)mq.name, sizeof(name) - 1) != 0)
-            return;
+            return false;
         mq.base = gyro_module_base(mq.pid, name);
         if (copy_to_user((void __user *)arg, &mq, sizeof(mq)) != 0)
-            return;
-        *hit = true;
-        break;
+            return false;
+        return true;
+
+    case OP_CMD_CAPS:
+        if (copy_from_user(&caps, (void __user *)arg, sizeof(caps)) != 0 ||
+            caps.magic != MEM_MAGIC)
+            return false;
+        caps.version = GYRO_ABI_VERSION;
+        caps.memory_mode = gyro_memory_mode;
+        caps.features = gyro_capabilities();
+        return copy_to_user((void __user *)arg, &caps, sizeof(caps)) == 0;
+
+    case OP_CMD_GYRO_CONFIG:
+        if (copy_from_user(&sensor, (void __user *)arg, sizeof(sensor)) != 0 ||
+            sensor.magic != MEM_MAGIC)
+            return false;
+        return sensor.enable <= 1 &&
+               gyro_sensor_configure(&sensor) == 0;
+
+    case OP_CMD_SHADOW_ADD:
+        if (copy_from_user(&shadow, (void __user *)arg, sizeof(shadow)) != 0 ||
+            shadow.magic != MEM_MAGIC)
+            return false;
+        return gyro_shadow_add(&shadow) == 0;
+
+    case OP_CMD_SHADOW_DEL:
+        if (copy_from_user(&shadow, (void __user *)arg, sizeof(shadow)) != 0 ||
+            shadow.magic != MEM_MAGIC)
+            return false;
+        return gyro_shadow_del(shadow.pid, shadow.addr) == 0;
+
+    case OP_CMD_SHADOW_HITS:
+        if (copy_from_user(&shadow, (void __user *)arg, sizeof(shadow)) != 0 ||
+            shadow.magic != MEM_MAGIC || gyro_shadow_get_hits(&shadow) != 0)
+            return false;
+        return copy_to_user((void __user *)arg, &shadow, sizeof(shadow)) == 0;
+
+    case OP_CMD_HIDE_GPU:
+        if (copy_from_user(&gpu, (void __user *)arg, sizeof(gpu)) != 0 ||
+            gpu.magic != MEM_MAGIC)
+            return false;
+        return gyro_hide_gpu_pid(gpu.pid) == 0;
+
+    case OP_CMD_HWBP_ADD:
+        if (copy_from_user(&hwbp, (void __user *)arg, sizeof(hwbp)) != 0 ||
+            hwbp.magic != MEM_MAGIC)
+            return false;
+        return gyro_hwbreak_add((const struct gyro_hwbreak_request *)&hwbp) == 0;
+
+    case OP_CMD_HWBP_DEL:
+        if (copy_from_user(&hwbp, (void __user *)arg, sizeof(hwbp)) != 0 ||
+            hwbp.magic != MEM_MAGIC)
+            return false;
+        return gyro_hwbreak_del(hwbp.pid, hwbp.addr) == 0;
 
     default:
-        break;
+        return false;
     }
 }
 
@@ -169,11 +277,14 @@ static int gyro_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
     unsigned int cmd;
     unsigned long arg;
 
+    if (!d || !regs)
+        return 0;
+
     d->hit = false;
     d->cmd = 0;
 
-    // 过滤1: 只服务 root 调用者, 游戏进程探测无效
-    if (current_uid().val != 0)
+    // 过滤1: 只服务初始 user namespace 中的真实 root 调用者
+    if (!gyro_authorized_caller())
         return 0;
 
     if (hook_layout == 1) {
@@ -192,11 +303,10 @@ static int gyro_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 
     d->cmd = cmd;
 
-    if (cmd == OP_CMD_HANDSHAKE) {
-        d->hit = true;
-    } else {
-        gyro_dispatch(cmd, arg, &d->hit);
-    }
+    if (cmd == OP_CMD_HANDSHAKE)
+        d->hit = gyro_valid_handshake(arg);
+    else
+        d->hit = gyro_dispatch(cmd, arg);
 
     // 命中即刷新热通道空闲定时器 (存活时长随机, atomic 上下文安全)
     if (d->hit && arm_timeout_sec > 0)
@@ -209,7 +319,7 @@ static int gyro_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 {
     struct gyro_rp_data *d = (struct gyro_rp_data *)ri->data;
 
-    if (d->hit)
+    if (d && regs && d->hit)
         regs->regs[0] = 0;
     return 0;
 }
@@ -230,8 +340,9 @@ static int gyro_arm_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
     struct pt_regs *sys;
     GYRO_ARM ga;
 
-    // 过滤: 只认 root + 恰好 16 字节的 getrandom 调用, 普通调用零开销
-    if (current_uid().val != 0)
+    (void)ri;
+    // 过滤: 只认初始 user namespace 中的真实 root + 恰好 16 字节请求
+    if (!regs || !gyro_authorized_caller())
         return 0;
     sys = (struct pt_regs *)regs->regs[0];
     if (!sys)
@@ -241,6 +352,9 @@ static int gyro_arm_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
     if (copy_from_user(&ga, (const void __user *)sys->regs[0], sizeof(ga)) != 0)
         return 0;
     if (ga.magic != MEM_MAGIC)
+        return 0;
+    if (ga.sub != GYRO_SUB_ARM && ga.sub != GYRO_SUB_DISARM &&
+        ga.sub != GYRO_SUB_PING)
         return 0;
 
     // 合法命令: 刷新冷通道存活窗口 (存活时长随机)
@@ -260,6 +374,8 @@ static int gyro_arm_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
 
 static int gyro_arm_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
 {
+    (void)ri;
+    (void)regs;
     return 0;   // 不改写返回值, getrandom 正常返回
 }
 
@@ -270,15 +386,44 @@ static struct kretprobe gyro_arm_kr = {
     .maxactive     = 64,
 };
 
+static void gyro_aux_disable(void)
+{
+    gyro_sensor_disable();
+    gyro_ptrace_spoof_disable();
+    gyro_shadow_disable();
+    gyro_hwbreak_clear();
+}
+
+static void gyro_aux_enable(void)
+{
+    int sensor_ret;
+    int ptrace_ret;
+
+    /* Auxiliary probes are best-effort; the ioctl channel remains usable. */
+    /* Each helper is idempotent when already registered.  Calling them on
+     * every activation also lets a previously unavailable symbol be retried
+     * after a later kernel configuration change. */
+    sensor_ret = gyro_sensor_enable();
+    ptrace_ret = gyro_ptrace_spoof_enable();
+    gyro_shadow_enable(shadow_fault_hook);
+
+    /* Keep the return values local so builds with strict unused-result
+     * diagnostics do not treat best-effort registration as an error. */
+    (void)sensor_ret;
+    (void)ptrace_ret;
+}
+
 // ---------------------------------------------------------------------------
 // work 上下文 (进程上下文, 允许 register/unregister_kretprobe 睡眠)
 // ---------------------------------------------------------------------------
 static void gyro_do_arm(struct work_struct *w)
 {
+    (void)w;
     mutex_lock(&gyro_state_lock);
     if (!gyro_armed) {
         if (register_kretprobe(&gyro_kr) == 0) {
             gyro_armed = true;
+            gyro_aux_enable();
             if (arm_timeout_sec > 0)
                 mod_timer(&gyro_idle_timer,
                           jiffies + gyro_rand_timeout(arm_timeout_sec,
@@ -290,9 +435,11 @@ static void gyro_do_arm(struct work_struct *w)
 
 static void gyro_do_disarm(struct work_struct *w)
 {
+    (void)w;
     mutex_lock(&gyro_state_lock);
     if (gyro_armed) {
         gyro_armed = false;
+        gyro_aux_disable();
         unregister_kretprobe(&gyro_kr);   // 内部同步等待在跑的 handler
     }
     mutex_unlock(&gyro_state_lock);
@@ -301,9 +448,11 @@ static void gyro_do_disarm(struct work_struct *w)
 // 冷通道自毁: 卸掉冷通道 kretprobe -> 内核 kprobe 注册表完全清空
 static void gyro_do_cold_disarm(struct work_struct *w)
 {
+    (void)w;
     mutex_lock(&gyro_state_lock);
     if (gyro_armed) {
         gyro_armed = false;
+        gyro_aux_disable();
         unregister_kretprobe(&gyro_kr);
     }
     mutex_unlock(&gyro_state_lock);
@@ -312,12 +461,14 @@ static void gyro_do_cold_disarm(struct work_struct *w)
 
 static void gyro_idle_expire(struct timer_list *t)
 {
+    (void)t;
     // 定时器回调(atomic): 只投递, 真正卸钩在 work 里
     schedule_work(&gyro_disarm_work);
 }
 
 static void gyro_cold_expire(struct timer_list *t)
 {
+    (void)t;
     schedule_work(&gyro_cold_disarm_work);
 }
 
@@ -337,6 +488,10 @@ static void gyro_hide_module(void)
 static int __init gyro_init(void)
 {
     int ret;
+
+    if (gyro_memory_mode < GYRO_MEMORY_LINEAR ||
+        gyro_memory_mode > GYRO_MEMORY_PTE)
+        gyro_memory_mode = GYRO_MEMORY_IOREMAP;
 
     timer_setup(&gyro_idle_timer, gyro_idle_expire, 0);
     timer_setup(&gyro_cold_timer, gyro_cold_expire, 0);
@@ -374,6 +529,7 @@ static void __exit gyro_exit(void)
     mutex_lock(&gyro_state_lock);
     if (gyro_armed) {
         gyro_armed = false;
+        gyro_aux_disable();
         unregister_kretprobe(&gyro_kr);
     }
     mutex_unlock(&gyro_state_lock);

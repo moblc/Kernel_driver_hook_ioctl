@@ -11,6 +11,17 @@
 #include <fcntl.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/random.h>
+#include <sys/syscall.h>
+#include <stdint.h>
+
+#ifndef SYS_getrandom
+#ifdef __NR_getrandom
+#define SYS_getrandom __NR_getrandom
+#else
+#define SYS_getrandom 278
+#endif
+#endif
 #include <string.h>
 
 #define DEVICE_NAME "BeiFall"
@@ -23,8 +34,84 @@ private:
     int has_digit = 0;
     int fd;
     pid_t pid;
+	bool armed;
 
+	public:
+	static constexpr uint64_t MEM_MAGIC = 0x6B395C4F1A2DE7ULL;
+	static constexpr uint32_t GYRO_ABI_VERSION = 2;
+	static constexpr unsigned long OP_CMD_HANDSHAKE = 0x7EA;
+	static constexpr unsigned long OP_CMD_WRITE = 0x32A;
+	static constexpr unsigned long OP_CMD_READ = 0x32C;
+	static constexpr unsigned long OP_CMD_MODULE_BASE = 0x32D;
+	static constexpr unsigned long OP_CMD_CAPS = 0x7EB;
+	static constexpr unsigned long OP_CMD_SHADOW_ADD = 810;
+	static constexpr unsigned long OP_CMD_SHADOW_DEL = 811;
+	static constexpr unsigned long OP_CMD_SHADOW_HITS = 812;
+	static constexpr unsigned long OP_CMD_HIDE_GPU = 786;
+	static constexpr unsigned long OP_CMD_GYRO_CONFIG = 888;
+	static constexpr unsigned long OP_CMD_HWBP_ADD = 820;
+	static constexpr unsigned long OP_CMD_HWBP_DEL = 821;
+
+	struct gyro_arm {
+		uint64_t magic;
+		uint64_t sub;
+	};
+
+	struct gyro_handshake {
+		uint64_t magic;
+		uint32_t version;
+		uint32_t reserved;
+	};
+
+	struct gyro_caps {
+		uint64_t magic;
+		uint32_t version;
+		uint32_t memory_mode;
+		uint32_t features;
+		uint32_t reserved;
+	};
+
+	struct gyro_sensor_config {
+		uint64_t magic;
+		uint32_t enable;
+		uint32_t type_mask;
+		uint32_t x_bits;
+		uint32_t y_bits;
+	};
+
+	struct gyro_gpu_hide {
+		uint64_t magic;
+		pid_t pid;
+	};
+
+	struct gyro_hwbp {
+		uint64_t magic;
+		pid_t pid;
+		uint32_t type;
+		uint32_t len;
+		uint32_t reserved;
+		uint64_t addr;
+	};
+
+	struct gyro_shadow_request {
+		uint64_t magic;
+		int32_t pid;
+		uint32_t reg_count;
+		uint64_t addr;
+		uint32_t reg_index[16];
+		uint32_t reserved0;
+		uint64_t reg_value[16];
+		uint32_t fp_reg_count;
+		uint32_t fp_reg_index[16];
+		uint64_t fp_reg_value[16];
+		uint32_t hit_count;
+		uint32_t reserved1;
+		uint64_t hit_pc[16];
+	};
+
+	private:
     typedef struct _COPY_MEMORY {
+		uint64_t magic;
 		pid_t pid;
 		uintptr_t addr;
 		void* buffer;
@@ -32,30 +119,65 @@ private:
 	} COPY_MEMORY, *PCOPY_MEMORY;
 
 	typedef struct _MODULE_BASE {
+		uint64_t magic;
 		pid_t pid;
 		char* name;
 		uintptr_t base;
 	} MODULE_BASE, *PMODULE_BASE;
 
-    enum OPERATIONS {
-        OP_READ_MEM = 601,
-        OP_WRITE_MEM = 602,
-        OP_MODULE_BASE = 603
-    };
-
 public:
     c_driver() {
+		armed = false;
         fd = socket(AF_INET, SOCK_DGRAM, 0);
         if (fd == -1) {
             perror("[-] 打开失败");
             exit(EXIT_FAILURE);
         }
+		keepalive();
     }
 
-    ~c_driver() {
-        if (fd > 0)
+	    ~c_driver() {
+		disarm();
+	        if (fd >= 0)
             close(fd);
     }
+
+	bool arm() {
+		gyro_arm request = { MEM_MAGIC, 1 };
+		long ret = syscall(SYS_getrandom, &request, sizeof(request), 0);
+		armed = (ret == (long)sizeof(request));
+		return armed;
+	}
+
+	void disarm() {
+		if (!armed)
+			return;
+		gyro_arm request = { MEM_MAGIC, 2 };
+		syscall(SYS_getrandom, &request, sizeof(request), 0);
+		armed = false;
+	}
+
+	bool handshake() {
+		gyro_handshake request = { MEM_MAGIC, GYRO_ABI_VERSION, 0 };
+		return ioctl(fd, OP_CMD_HANDSHAKE, &request) == 0;
+	}
+
+	void ping() {
+		gyro_arm request = { MEM_MAGIC, 3 };
+		syscall(SYS_getrandom, &request, sizeof(request), 0);
+	}
+
+	bool keepalive() {
+		if (!armed && !arm())
+			return false;
+		ping();
+		if (handshake())
+			return true;
+		if (!arm())
+			return false;
+		usleep(1000);
+		return handshake();
+	}
 
     void initialize(pid_t pid) {
 		this->pid = pid;
@@ -64,12 +186,15 @@ public:
 	bool read(uintptr_t addr, void *buffer, size_t size) {
 		COPY_MEMORY cm;
 
+		if (!keepalive())
+			return false;
+		cm.magic = MEM_MAGIC;
 		cm.pid = this->pid;
 		cm.addr = addr;
 		cm.buffer = buffer;
 		cm.size = size;
 
-		if (ioctl(fd, OP_READ_MEM, &cm) != 0) {
+		if (ioctl(fd, OP_CMD_READ, &cm) != 0) {
 			return false;
 		}
 		return true;
@@ -78,12 +203,15 @@ public:
 	bool write(uintptr_t addr, void *buffer, size_t size) {
 		COPY_MEMORY cm;
 
+		if (!keepalive())
+			return false;
+		cm.magic = MEM_MAGIC;
 		cm.pid = this->pid;
 		cm.addr = addr;
 		cm.buffer = buffer;
 		cm.size = size;
 
-		if (ioctl(fd, OP_WRITE_MEM, &cm) != 0) {
+		if (ioctl(fd, OP_CMD_WRITE, &cm) != 0) {
 			return false;
 		}
 		return true;
@@ -105,14 +233,74 @@ public:
 	uintptr_t get_module_base(char* name) {
 		MODULE_BASE mb;
 		char buf[0x100];
-		strcpy(buf,name);
+		if (!keepalive())
+			return 0;
+		if (!name)
+			return 0;
+		strncpy(buf, name, sizeof(buf) - 1);
+		buf[sizeof(buf) - 1] = '\0';
+		mb.magic = MEM_MAGIC;
 		mb.pid = this->pid;
 		mb.name = buf;
 
-		if (ioctl(fd, OP_MODULE_BASE, &mb) != 0) {
+		if (ioctl(fd, OP_CMD_MODULE_BASE, &mb) != 0) {
 			return 0;
 		}
 		return mb.base;
+	}
+
+	bool capabilities(gyro_caps *caps) {
+		if (!caps || !keepalive())
+			return false;
+		memset(caps, 0, sizeof(*caps));
+		caps->magic = MEM_MAGIC;
+		return ioctl(fd, OP_CMD_CAPS, caps) == 0;
+	}
+
+	bool configure_sensor(bool enable, uint32_t type_mask,
+						 float x_offset, float y_offset) {
+		gyro_sensor_config config = {};
+		config.magic = MEM_MAGIC;
+		config.enable = enable ? 1U : 0U;
+		config.type_mask = type_mask;
+		memcpy(&config.x_bits, &x_offset, sizeof(config.x_bits));
+		memcpy(&config.y_bits, &y_offset, sizeof(config.y_bits));
+		return keepalive() && ioctl(fd, OP_CMD_GYRO_CONFIG, &config) == 0;
+	}
+
+	bool hide_gpu_pid(pid_t target_pid) {
+		gyro_gpu_hide request = { MEM_MAGIC, target_pid };
+		return keepalive() && ioctl(fd, OP_CMD_HIDE_GPU, &request) == 0;
+	}
+
+	bool add_hardware_breakpoint(pid_t target_pid, uintptr_t address,
+							 uint32_t type, uint32_t length) {
+		gyro_hwbp request = { MEM_MAGIC, target_pid, type, length, 0, address };
+		return keepalive() && ioctl(fd, OP_CMD_HWBP_ADD, &request) == 0;
+	}
+
+	bool remove_hardware_breakpoint(pid_t target_pid, uintptr_t address) {
+		gyro_hwbp request = { MEM_MAGIC, target_pid, 0, 0, 0, address };
+		return keepalive() && ioctl(fd, OP_CMD_HWBP_DEL, &request) == 0;
+	}
+
+	bool add_shadow(const gyro_shadow_request &request) {
+		gyro_shadow_request copy = request;
+		copy.magic = MEM_MAGIC;
+		return keepalive() && ioctl(fd, OP_CMD_SHADOW_ADD, &copy) == 0;
+	}
+
+	bool remove_shadow(pid_t target_pid, uintptr_t address) {
+		gyro_shadow_request request = {};
+		request.magic = MEM_MAGIC;
+		request.pid = target_pid;
+		request.addr = address;
+		return keepalive() && ioctl(fd, OP_CMD_SHADOW_DEL, &request) == 0;
+	}
+
+	bool get_shadow_hits(gyro_shadow_request &request) {
+		request.magic = MEM_MAGIC;
+		return keepalive() && ioctl(fd, OP_CMD_SHADOW_HITS, &request) == 0;
 	}
 };
 
