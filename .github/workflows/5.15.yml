@@ -91,7 +91,7 @@ jobs:
           dst="artifacts/android13-5.15"
           mkdir -p "$dst"
           cp "$src" "$dst/qpnp_lcdb_dbg.ko"
-          if command -v llvm-strip >/dev/null 2>&1; then llvm-strip --strip-all "$dst/qpnp_lcdb_dbg.ko"; fi
+          if command -v llvm-strip >/dev/null 2>&1; then llvm-strip --strip-debug "$dst/qpnp_lcdb_dbg.ko"; fi
           if command -v llvm-objcopy >/dev/null 2>&1; then llvm-objcopy --remove-section=.comment "$dst/qpnp_lcdb_dbg.ko"; fi
           sha256sum "$dst/qpnp_lcdb_dbg.ko"
       - name: Upload qpnp_lcdb_dbg.ko

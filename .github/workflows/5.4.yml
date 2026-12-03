@@ -27,6 +27,7 @@ jobs:
         run: |
           cd android-kernel
           # 仅构建驱动时跳过依赖用户态 libc 头文件的 UAPI 测试。
+          cp common/arch/arm64/configs/gki_defconfig "$GITHUB_WORKSPACE/gki_defconfig.5.4.orig"
           sed -i '/^CONFIG_UAPI_HEADER_TEST=y$/d' common/arch/arm64/configs/gki_defconfig
       - name: Build Android Kernel
         id: kernel_build
@@ -34,6 +35,14 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
+          restore_defconfig() {
+            if [[ -s "$GITHUB_WORKSPACE/gki_defconfig.5.4.orig" ]]; then
+              cp "$GITHUB_WORKSPACE/gki_defconfig.5.4.orig" \
+                "$GITHUB_WORKSPACE/android-kernel/common/arch/arm64/configs/gki_defconfig"
+              rm -f "$GITHUB_WORKSPACE/gki_defconfig.5.4.orig"
+            fi
+          }
+          trap restore_defconfig EXIT
           cd android-kernel
           BUILD_CONFIG=common/build.config.gki.aarch64 LTO=thin build/build.sh -j32 2>&1 | tee "$GITHUB_WORKSPACE/build-android11-5.4.log"
       - name: Build driver fallback
@@ -42,6 +51,11 @@ jobs:
         run: |
           set -o pipefail
           kernel_root="$GITHUB_WORKSPACE/android-kernel"
+          if [[ -s "$GITHUB_WORKSPACE/gki_defconfig.5.4.orig" ]]; then
+            cp "$GITHUB_WORKSPACE/gki_defconfig.5.4.orig" \
+              "$kernel_root/common/arch/arm64/configs/gki_defconfig"
+            rm -f "$GITHUB_WORKSPACE/gki_defconfig.5.4.orig"
+          fi
           out="$kernel_root/out/android11-5.4/common"
           module_src="$out/driver-src"
           module="$module_src/qpnp_lcdb_dbg.ko"
@@ -96,7 +110,7 @@ jobs:
           dst="artifacts/android11-5.4"
           mkdir -p "$dst"
           cp "$src" "$dst/qpnp_lcdb_dbg.ko"
-          if command -v llvm-strip >/dev/null 2>&1; then llvm-strip --strip-all "$dst/qpnp_lcdb_dbg.ko"; fi
+          if command -v llvm-strip >/dev/null 2>&1; then llvm-strip --strip-debug "$dst/qpnp_lcdb_dbg.ko"; fi
           if command -v llvm-objcopy >/dev/null 2>&1; then llvm-objcopy --remove-section=.comment "$dst/qpnp_lcdb_dbg.ko"; fi
           sha256sum "$dst/qpnp_lcdb_dbg.ko"
       - name: Upload qpnp_lcdb_dbg.ko
