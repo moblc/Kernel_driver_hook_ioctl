@@ -1,6 +1,9 @@
 name: Android11-5.4
 
 on:
+  push:
+    branches:
+      - dev-gt
   workflow_dispatch:  # 手动触发工作流
 
 jobs:
