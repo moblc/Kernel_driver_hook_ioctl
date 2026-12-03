@@ -12,6 +12,7 @@
 #include <linux/wait.h>
 #include <linux/version.h>
 
+#include <asm/ptrace.h>
 #include <asm/pgtable.h>
 
 #include "shadow.h"

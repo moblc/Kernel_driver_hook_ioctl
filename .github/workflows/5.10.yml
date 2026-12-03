@@ -57,7 +57,13 @@ jobs:
           clang_bin="$(find "$kernel_root/prebuilts-master/clang/host/linux-x86" \
             "$kernel_root/prebuilts/clang/host/linux-x86" -type d -name bin \
             -print -quit 2>/dev/null || true)"
+          tool_path="$(find "$kernel_root/build/build-tools/path/linux-x86" \
+            "$kernel_root/build/kernel/build-tools/path/linux-x86" -maxdepth 0 \
+            -type d -print -quit 2>/dev/null || true)"
+          if [[ -n "$tool_path" ]]; then export PATH="$tool_path:$PATH"; fi
           if [[ -n "$clang_bin" ]]; then export PATH="$clang_bin:$PATH"; fi
+          echo "clang=$(command -v clang || true)"
+          clang --version || true
           make -C "$kernel_root/common" O="$out" M="$kernel_root/common/drivers/kerneldriver" \
             ARCH=arm64 LLVM=1 LLVM_IAS=1 modules \
             2>&1 | tee -a "$GITHUB_WORKSPACE/build-android12-5.10.log"

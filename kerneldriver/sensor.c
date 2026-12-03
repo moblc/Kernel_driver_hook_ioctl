@@ -5,6 +5,8 @@
 #include <linux/spinlock.h>
 #include <linux/uaccess.h>
 
+#include <asm/ptrace.h>
+
 #include "sensor.h"
 
 #define GYRO_SENSOR_EVENT_SIZE 104U
@@ -152,7 +154,8 @@ static int gyro_sensor_entry(struct kretprobe_instance *ri, struct pt_regs *regs
             *y = gyro_float_add_bits(*y, config.y_bits);
         }
     }
-    copy_to_user((void __user *)user_buf, events, len);
+    if (copy_to_user((void __user *)user_buf, events, len))
+        goto out;
 out:
     kfree(events);
     return 0;

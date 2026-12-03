@@ -5,6 +5,8 @@
 #include <linux/ptrace.h>
 #include <linux/uaccess.h>
 
+#include <asm/ptrace.h>
+
 #include "ptrace_spoof.h"
 
 #ifndef NT_ARM_HW_BREAK
