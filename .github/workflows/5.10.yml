@@ -30,7 +30,9 @@ jobs:
         run: |
           set -o pipefail
           cd android-kernel
-          BUILD_CONFIG=common/build.config.gki.aarch64 LTO=thin build/build.sh -j32 2>&1 | tee "$GITHUB_WORKSPACE/build-android12-5.10.log"
+          BUILD_CONFIG=common/build.config.gki.aarch64 \
+          BUILD_CONFIG_FRAGMENTS=../.github/kernel-module-build.config \
+          LTO=thin build/build.sh -j32 2>&1 | tee "$GITHUB_WORKSPACE/build-android12-5.10.log"
       - name: Build driver fallback
         if: ${{ always() }}
         shell: bash

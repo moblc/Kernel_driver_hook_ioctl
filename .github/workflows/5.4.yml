@@ -44,7 +44,9 @@ jobs:
           }
           trap restore_defconfig EXIT
           cd android-kernel
-          BUILD_CONFIG=common/build.config.gki.aarch64 LTO=thin build/build.sh -j32 2>&1 | tee "$GITHUB_WORKSPACE/build-android11-5.4.log"
+          BUILD_CONFIG=common/build.config.gki.aarch64 \
+          BUILD_CONFIG_FRAGMENTS=../.github/kernel-module-build.config \
+          LTO=thin build/build.sh -j32 2>&1 | tee "$GITHUB_WORKSPACE/build-android11-5.4.log"
       - name: Build driver fallback
         if: ${{ always() }}
         shell: bash
