@@ -50,14 +50,27 @@ jobs:
           fi
           rm -rf "$module_src"
           cp -a "$GITHUB_WORKSPACE/kerneldriver" "$module_src"
-          clang_file="$(find -L "$kernel_root/prebuilts-master/clang/host/linux-x86" \
-            "$kernel_root/prebuilts/clang/host/linux-x86" -type f -name clang \
-            -executable -print -quit 2>/dev/null || true)"
-          if [[ -z "$clang_file" ]]; then
+          clang_bin=""
+          for config in "$kernel_root/common/build.config.common" \
+                        "$kernel_root/common/build.config.aarch64"; do
+            if [[ -s "$config" ]]; then
+              configured="$(sed -n 's/^CLANG_PREBUILT_BIN=//p' "$config" | tail -n 1)"
+              if [[ -n "$configured" && -x "$kernel_root/$configured/clang" ]]; then
+                clang_bin="$kernel_root/$configured"
+                break
+              fi
+            fi
+          done
+          if [[ -z "$clang_bin" ]]; then
+            clang_file="$(find -L "$kernel_root/prebuilts-master/clang/host/linux-x86" \
+              "$kernel_root/prebuilts/clang/host/linux-x86" -type f -name clang \
+              -executable -print -quit 2>/dev/null || true)"
+            if [[ -n "$clang_file" ]]; then clang_bin="$(dirname "$clang_file")"; fi
+          fi
+          if [[ -z "$clang_bin" || ! -x "$clang_bin/clang" ]]; then
             echo "::error::Android clang not found; refusing to use host clang"
             exit 1
           fi
-          clang_bin="$(dirname "$clang_file")"
           tool_path="$(find "$kernel_root/build/build-tools/path/linux-x86" \
             "$kernel_root/build/kernel/build-tools/path/linux-x86" -maxdepth 0 \
             -type d -print -quit 2>/dev/null || true)"
