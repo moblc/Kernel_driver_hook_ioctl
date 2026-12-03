@@ -98,13 +98,14 @@ jobs:
             exit 1
           fi
           echo "KERNELRELEASE=$kernelrelease" >> "$GITHUB_ENV"
-          # Refresh generated release headers after the kernel build so the
-          # external module cannot inherit a stale or -dirty UTS_RELEASE.
+          # Refresh only generated release headers so the external module
+          # cannot inherit a stale or -dirty UTS_RELEASE.
           make -s -C "$kernel_root/common" O="$out" \
             ARCH="$ARCH" LLVM="$LLVM" LLVM_IAS="$LLVM_IAS" \
             CROSS_COMPILE="$CROSS_COMPILE" CLANG_TRIPLE="$CLANG_TRIPLE" \
             BRANCH="$BRANCH" KMI_GENERATION="$KMI_GENERATION" \
-            KERNELRELEASE="$kernelrelease" prepare
+            KERNELRELEASE="$kernelrelease" \
+            include/config/kernel.release include/generated/utsrelease.h
           make -C "$kernel_root/common" O="$out" M="$module_src" \
             ARCH="$ARCH" LLVM="$LLVM" LLVM_IAS="$LLVM_IAS" \
             CROSS_COMPILE="$CROSS_COMPILE" CLANG_TRIPLE="$CLANG_TRIPLE" \
