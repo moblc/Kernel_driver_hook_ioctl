@@ -101,7 +101,8 @@ jobs:
           make -C "$kernel_root/common" O="$out" M="$module_src" \
             ARCH="$ARCH" LLVM="$LLVM" LLVM_IAS="$LLVM_IAS" \
             CROSS_COMPILE="$CROSS_COMPILE" CLANG_TRIPLE="$CLANG_TRIPLE" \
-            BRANCH="$BRANCH" KMI_GENERATION="$KMI_GENERATION" modules \
+            BRANCH="$BRANCH" KMI_GENERATION="$KMI_GENERATION" \
+            KERNELRELEASE="$kernelrelease" modules \
             2>&1 | tee -a "$GITHUB_WORKSPACE/build-android13-5.15.log"
       - name: Collect driver
         shell: bash
@@ -125,6 +126,8 @@ jobs:
             echo "::error::kernelrelease was not exported by the module build"
             exit 1
           fi
+          actual_vermagic="$(strings -a "$dst/qpnp_lcdb_dbg.ko" | sed -n 's/^vermagic=//p' | head -n 1 || true)"
+          echo "module_vermagic=$actual_vermagic"
           if ! grep -a -F -q -- "vermagic=$KERNELRELEASE " "$dst/qpnp_lcdb_dbg.ko"; then
             echo "::error::module vermagic does not match kernelrelease=$KERNELRELEASE"
             exit 1
