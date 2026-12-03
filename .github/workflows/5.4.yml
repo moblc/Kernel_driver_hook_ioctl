@@ -23,15 +23,9 @@ jobs:
           repo init -u https://android.googlesource.com/kernel/manifest -b common-android11-5.4 --no-repo-verify --depth=1
           repo sync --force-sync --no-clone-bundle --no-tags -f -c -j32
 
-      - name: Copy kerneldriver
+      - name: Configure kernel build
         run: |
           cd android-kernel
-          mkdir -p common/drivers 
-          cp -r ../kerneldriver common/drivers 
-      - name: Configure module build
-        run: |
-          cd android-kernel
-          echo "obj-m += kerneldriver/" >> common/drivers/Makefile
           # 仅构建驱动时跳过依赖用户态 libc 头文件的 UAPI 测试。
           sed -i '/^CONFIG_UAPI_HEADER_TEST=y$/d' common/arch/arm64/configs/gki_defconfig
       - name: Build Android Kernel
@@ -49,7 +43,8 @@ jobs:
           set -o pipefail
           kernel_root="$GITHUB_WORKSPACE/android-kernel"
           out="$kernel_root/out/android11-5.4/common"
-          module="$out/drivers/kerneldriver/qpnp_lcdb_dbg.ko"
+          module_src="$out/driver-src"
+          module="$module_src/qpnp_lcdb_dbg.ko"
           if [[ -s "$module" ]]; then
             echo "driver already exists: $module"
             exit 0
@@ -58,6 +53,8 @@ jobs:
             echo "kernel .config is unavailable; direct module build is not possible"
             exit 0
           fi
+          rm -rf "$module_src"
+          cp -a "$GITHUB_WORKSPACE/kerneldriver" "$module_src"
           clang_file="$(find -L "$kernel_root/prebuilts-master/clang/host/linux-x86" \
             "$kernel_root/prebuilts/clang/host/linux-x86" -type f -name clang \
             -executable -print -quit 2>/dev/null || true)"
@@ -73,14 +70,21 @@ jobs:
           export PATH="$clang_bin:$PATH"
           echo "clang=$(command -v clang)"
           clang --version
-          make -C "$kernel_root/common" O="$out" M="$kernel_root/common/drivers/kerneldriver" \
+          kernelrelease="$(make -s -C "$kernel_root/common" O="$out" \
+            ARCH=arm64 LLVM=1 LLVM_IAS=1 kernelrelease)"
+          echo "kernelrelease=$kernelrelease"
+          if [[ "$kernelrelease" == *-dirty ]]; then
+            echo "::error::kernelrelease contains -dirty; refusing to package a mismatched module"
+            exit 1
+          fi
+          make -C "$kernel_root/common" O="$out" M="$module_src" \
             ARCH=arm64 LLVM=1 LLVM_IAS=1 modules \
             2>&1 | tee -a "$GITHUB_WORKSPACE/build-android11-5.4.log"
       - name: Collect driver
         shell: bash
         run: |
           set -euo pipefail
-          src="android-kernel/out/android11-5.4/common/drivers/kerneldriver/qpnp_lcdb_dbg.ko"
+          src="android-kernel/out/android11-5.4/common/driver-src/qpnp_lcdb_dbg.ko"
           if [[ ! -s "$src" ]]; then
             src="$(find android-kernel/out android-kernel/common/drivers/kerneldriver \
               -type f -name qpnp_lcdb_dbg.ko -size +0c -print -quit 2>/dev/null)"
