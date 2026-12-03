@@ -113,7 +113,15 @@ static int gyro_shadow_set_uxn(struct mm_struct *mm, unsigned long addr,
         pte_unmap_unlock(ptep, ptl);
         return -ENOENT;
     }
-    set_pte_at(mm, addr, ptep, value);
+    /*
+     * set_pte_at() adds the arm64 MTE tag synchronisation hook.  That helper
+     * is intentionally not exported by Android GKI, so a loadable module
+     * would fail modpost with an undefined mte_sync_tags reference.  The
+     * caller already holds the PTE lock and flushes the mm TLB below; use the
+     * architecture's low-level writer, which provides the required store
+     * barrier without creating the non-exported module dependency.
+     */
+    set_pte(ptep, value);
     pte_unmap_unlock(ptep, ptl);
     flush_tlb_mm(mm);
     return 0;

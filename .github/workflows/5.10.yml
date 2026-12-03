@@ -39,7 +39,6 @@ jobs:
           BUILD_CONFIG=common/build.config.gki.aarch64 LTO=thin build/build.sh -j32 2>&1 | tee "$GITHUB_WORKSPACE/build-android12-5.10.log"
       - name: Build driver fallback
         if: ${{ always() }}
-        continue-on-error: true
         shell: bash
         run: |
           set -o pipefail
@@ -54,16 +53,21 @@ jobs:
             echo "kernel .config is unavailable; direct module build is not possible"
             exit 0
           fi
-          clang_bin="$(find "$kernel_root/prebuilts-master/clang/host/linux-x86" \
-            "$kernel_root/prebuilts/clang/host/linux-x86" -type d -name bin \
-            -print -quit 2>/dev/null || true)"
+          clang_file="$(find -L "$kernel_root/prebuilts-master/clang/host/linux-x86" \
+            "$kernel_root/prebuilts/clang/host/linux-x86" -type f -name clang \
+            -executable -print -quit 2>/dev/null || true)"
+          if [[ -z "$clang_file" ]]; then
+            echo "::error::Android clang not found; refusing to use host clang"
+            exit 1
+          fi
+          clang_bin="$(dirname "$clang_file")"
           tool_path="$(find "$kernel_root/build/build-tools/path/linux-x86" \
             "$kernel_root/build/kernel/build-tools/path/linux-x86" -maxdepth 0 \
             -type d -print -quit 2>/dev/null || true)"
           if [[ -n "$tool_path" ]]; then export PATH="$tool_path:$PATH"; fi
-          if [[ -n "$clang_bin" ]]; then export PATH="$clang_bin:$PATH"; fi
-          echo "clang=$(command -v clang || true)"
-          clang --version || true
+          export PATH="$clang_bin:$PATH"
+          echo "clang=$(command -v clang)"
+          clang --version
           make -C "$kernel_root/common" O="$out" M="$kernel_root/common/drivers/kerneldriver" \
             ARCH=arm64 LLVM=1 LLVM_IAS=1 modules \
             2>&1 | tee -a "$GITHUB_WORKSPACE/build-android12-5.10.log"
