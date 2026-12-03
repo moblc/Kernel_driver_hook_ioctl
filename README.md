@@ -22,6 +22,23 @@
 - 读写请求检查 PID、长度和地址回绕，任一页访问失败时不伪造成功返回；
 - 生成模块时移除 `.comment` 编译器元数据，减少不必要的构建路径泄漏。
 
+### `.ko` 加载失败排查
+
+Actions 中的编译成功只表示模块能在对应的 Android common 内核树中链接；手机加载还要求
+`vermagic`、`CONFIG_MODVERSIONS`、导出符号和模块签名与手机正在运行的内核完全匹配。
+当前三个 workflow 会从干净的内核源码树构建外部模块，打印 `kernelrelease`，保留模块元数据并只移除调试段，避免人为引入 `-dirty` 或破坏重定位信息。
+
+手机上出现 `insmod: ... Exec format error` 时，先执行：
+
+```sh
+adb shell uname -a
+adb shell dmesg | tail -n 80
+```
+
+如果日志包含 `version magic`、`disagrees about version of symbol`、`Required key not available`
+或 `invalid module format`，需要使用手机厂商对应的 kernel source、`.config`、toolchain 和签名配置重新编译；
+通用 `common-android11-5.4` 产物不能替代厂商内核模块。产物文件名为 `qpnp_lcdb_dbg.ko`。
+
 ### 5.10 样本措施的适配范围
 
 `kerneldriver/` 现在按功能拆分了样本中可移植的部分：
