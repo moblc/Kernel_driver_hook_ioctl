@@ -9,7 +9,7 @@ jobs:
     
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3  # 获取代码仓库
+        uses: actions/checkout@v7  # 获取代码仓库
       - name: Install repo tool
         run: |
           curl https://storage.googleapis.com/git-repo-downloads/repo > /usr/local/bin/repo
@@ -31,11 +31,33 @@ jobs:
           echo "obj-y += kerneldriver/" >> common/drivers/Makefile
       - name: Build Android Kernel
         continue-on-error: true
+        shell: bash
         run: |
           cd android-kernel
-          BUILD_CONFIG=common/build.config.gki.aarch64 LTO=thin build/build.sh -j32
+          BUILD_CONFIG=common/build.config.gki.aarch64 LTO=thin build/build.sh -j32 2>&1 | tee "$GITHUB_WORKSPACE/build-android13-5.15.log"
+      - name: Collect driver
+        shell: bash
+        run: |
+          src="android-kernel/out/android13-5.15/common/drivers/kerneldriver/qpnp_lcdb_dbg.ko"
+          dst="artifacts/android13-5.15"
+          if [[ ! -s "$src" ]]; then
+            echo "::error::目标 ko 未生成或为空：$src"
+            exit 1
+          fi
+          mkdir -p "$dst"
+          cp "$src" "$dst/"
+          sha256sum "$dst/qpnp_lcdb_dbg.ko"
       - name: Upload qpnp_lcdb_dbg.ko
         uses: actions/upload-artifact@v4
         with:
-          name: qpnp_lcdb_dbg.ko
-          path: android-kernel/out/android13-5.15/common/drivers/kerneldriver/qpnp_lcdb_dbg.ko
+          name: qpnp_lcdb_dbg-android13-5.15
+          path: artifacts/android13-5.15/qpnp_lcdb_dbg.ko
+          if-no-files-found: error
+      - name: Upload build log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-android13-5.15
+          path: build-android13-5.15.log
+          if-no-files-found: ignore
+          retention-days: 7

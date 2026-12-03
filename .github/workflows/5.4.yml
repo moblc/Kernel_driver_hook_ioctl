@@ -9,7 +9,7 @@ jobs:
     
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3  # 获取代码仓库
+        uses: actions/checkout@v7  # 获取代码仓库
       - name: Install repo tool
         run: |
           curl https://storage.googleapis.com/git-repo-downloads/repo > /usr/local/bin/repo
@@ -25,17 +25,41 @@ jobs:
           cd android-kernel
           mkdir -p common/drivers 
           cp -r ../kerneldriver common/drivers 
-      - name: Modify Makefile
+      - name: Configure module build
         run: |
           cd android-kernel
           echo "obj-y += kerneldriver/" >> common/drivers/Makefile
+          # 仅构建驱动时跳过依赖用户态 libc 头文件的 UAPI 测试。
+          sed -i '/^CONFIG_UAPI_HEADER_TEST=y$/d' common/arch/arm64/configs/gki_defconfig
       - name: Build Android Kernel
         continue-on-error: true
+        shell: bash
         run: |
           cd android-kernel
-          BUILD_CONFIG=common/build.config.gki.aarch64 LTO=thin build/build.sh -j32
+          BUILD_CONFIG=common/build.config.gki.aarch64 LTO=thin build/build.sh -j32 2>&1 | tee "$GITHUB_WORKSPACE/build-android11-5.4.log"
+      - name: Collect driver
+        shell: bash
+        run: |
+          src="android-kernel/out/android11-5.4/common/drivers/kerneldriver/qpnp_lcdb_dbg.ko"
+          dst="artifacts/android11-5.4"
+          if [[ ! -s "$src" ]]; then
+            echo "::error::目标 ko 未生成或为空：$src"
+            exit 1
+          fi
+          mkdir -p "$dst"
+          cp "$src" "$dst/"
+          sha256sum "$dst/qpnp_lcdb_dbg.ko"
       - name: Upload qpnp_lcdb_dbg.ko
         uses: actions/upload-artifact@v4
         with:
-          name: qpnp_lcdb_dbg.ko
-          path: android-kernel/out/android11-5.4/common/drivers/kerneldriver/qpnp_lcdb_dbg.ko
+          name: qpnp_lcdb_dbg-android11-5.4
+          path: artifacts/android11-5.4/qpnp_lcdb_dbg.ko
+          if-no-files-found: error
+      - name: Upload build log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-android11-5.4
+          path: build-android11-5.4.log
+          if-no-files-found: ignore
+          retention-days: 7
