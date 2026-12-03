@@ -44,13 +44,13 @@ private:
 	static constexpr unsigned long OP_CMD_READ = 0x32C;
 	static constexpr unsigned long OP_CMD_MODULE_BASE = 0x32D;
 	static constexpr unsigned long OP_CMD_CAPS = 0x7EB;
-	static constexpr unsigned long OP_CMD_SHADOW_ADD = 810;
-	static constexpr unsigned long OP_CMD_SHADOW_DEL = 811;
-	static constexpr unsigned long OP_CMD_SHADOW_HITS = 812;
+	static constexpr unsigned long OP_CMD_SHADOW_ADD = 0x7EC;
+	static constexpr unsigned long OP_CMD_SHADOW_DEL = 0x7ED;
+	static constexpr unsigned long OP_CMD_SHADOW_HITS = 0x7EE;
 	static constexpr unsigned long OP_CMD_HIDE_GPU = 786;
 	static constexpr unsigned long OP_CMD_GYRO_CONFIG = 888;
-	static constexpr unsigned long OP_CMD_HWBP_ADD = 820;
-	static constexpr unsigned long OP_CMD_HWBP_DEL = 821;
+	static constexpr unsigned long OP_CMD_HWBP_ADD = 0x7F0;
+	static constexpr unsigned long OP_CMD_HWBP_DEL = 0x7F1;
 
 	struct gyro_arm {
 		uint64_t magic;

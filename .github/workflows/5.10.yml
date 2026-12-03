@@ -54,7 +54,9 @@ jobs:
             echo "kernel .config is unavailable; direct module build is not possible"
             exit 0
           fi
-          clang_bin="$(find "$kernel_root/prebuilts/clang/host/linux-x86" -type d -name bin -print -quit 2>/dev/null || true)"
+          clang_bin="$(find "$kernel_root/prebuilts-master/clang/host/linux-x86" \
+            "$kernel_root/prebuilts/clang/host/linux-x86" -type d -name bin \
+            -print -quit 2>/dev/null || true)"
           if [[ -n "$clang_bin" ]]; then export PATH="$clang_bin:$PATH"; fi
           make -C "$kernel_root/common" O="$out" M="$kernel_root/common/drivers/kerneldriver" \
             ARCH=arm64 LLVM=1 LLVM_IAS=1 modules \

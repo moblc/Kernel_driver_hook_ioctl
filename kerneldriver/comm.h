@@ -41,13 +41,13 @@
 
 /* Commands copied from the 5.10 payload are kept in a separate range. */
 #define OP_CMD_CAPS          0x7EB
-#define OP_CMD_SHADOW_ADD    810
-#define OP_CMD_SHADOW_DEL    811
-#define OP_CMD_SHADOW_HITS   812
+#define OP_CMD_SHADOW_ADD    0x7EC
+#define OP_CMD_SHADOW_DEL    0x7ED
+#define OP_CMD_SHADOW_HITS   0x7EE
 #define OP_CMD_HIDE_GPU      786
 #define OP_CMD_GYRO_CONFIG   888
-#define OP_CMD_HWBP_ADD      820
-#define OP_CMD_HWBP_DEL      821
+#define OP_CMD_HWBP_ADD      0x7F0
+#define OP_CMD_HWBP_DEL      0x7F1
 
 typedef struct _GYRO_XFER {
     uint64_t  magic;      // 必须等于 MEM_MAGIC, 否则忽略
