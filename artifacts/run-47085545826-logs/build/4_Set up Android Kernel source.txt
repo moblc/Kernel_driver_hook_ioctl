@@ -1,0 +1,24 @@
+﻿2026-12-03T10:23:29.1358225Z ##[group]Run mkdir -p android-kernel && cd android-kernel
+2026-12-03T10:23:29.1359771Z [36;1mmkdir -p android-kernel && cd android-kernel[0m
+2026-12-03T10:23:29.1361653Z [36;1mrepo init -u https://android.googlesource.com/kernel/manifest -b common-android13-5.15 --no-repo-verify --depth=1[0m
+2026-12-03T10:23:29.1363724Z [36;1mrepo sync --force-sync --no-clone-bundle --no-tags -f -c -j32[0m
+2026-12-03T10:23:29.1394652Z shell: /usr/bin/bash -e {0}
+2026-12-03T10:23:29.1395461Z ##[endgroup]
+2026-12-03T10:23:30.5092678Z repo: warning: verification of repo code has been disabled;
+2026-12-03T10:23:30.5094273Z repo will not be able to verify the integrity of itself.
+2026-12-03T10:23:30.5095058Z 
+2026-12-03T10:23:30.7475898Z 
+2026-12-03T10:23:30.7476663Z ... A new version of repo (2.74) is available.
+2026-12-03T10:23:30.7477271Z ... You should upgrade soon:
+2026-12-03T10:23:30.7478084Z     cp /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/.repo/repo/repo /usr/local/bin/repo
+2026-12-03T10:23:30.7479026Z 
+2026-12-03T10:23:31.2517864Z 
+2026-12-03T10:23:31.2519125Z repo has been initialized in /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel
+2026-12-03T10:23:31.4036810Z 
+2026-12-03T10:23:31.4037468Z ... A new version of repo (2.74) is available.
+2026-12-03T10:23:31.4039757Z ... You should upgrade soon:
+2026-12-03T10:23:31.4040538Z     cp /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/.repo/repo/repo /usr/local/bin/repo
+2026-12-03T10:23:31.4041091Z 
+2026-12-03T10:23:31.4148244Z warning: -f/--force-broken is now the default behavior, and the options are deprecated
+2026-12-03T10:24:21.0466186Z Finalizing sync state...
+2026-12-03T10:24:21.0466780Z repo sync has finished successfully.

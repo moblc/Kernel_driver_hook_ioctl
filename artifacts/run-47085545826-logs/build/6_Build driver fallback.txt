@@ -1,0 +1,66 @@
+﻿2026-12-03T10:38:23.9489664Z ##[group]Run set -o pipefail
+2026-12-03T10:38:23.9490005Z [36;1mset -o pipefail[0m
+2026-12-03T10:38:23.9490247Z [36;1mkernel_root="$GITHUB_WORKSPACE/android-kernel"[0m
+2026-12-03T10:38:23.9490552Z [36;1mout="$kernel_root/out/android13-5.15/common"[0m
+2026-12-03T10:38:23.9490805Z [36;1mmodule_src="$out/driver-src"[0m
+2026-12-03T10:38:23.9491047Z [36;1mmodule="$module_src/qpnp_lcdb_dbg.ko"[0m
+2026-12-03T10:38:23.9491293Z [36;1mif [[ -s "$module" ]]; then[0m
+2026-12-03T10:38:23.9491533Z [36;1m  echo "driver already exists: $module"[0m
+2026-12-03T10:38:23.9491784Z [36;1m  exit 0[0m
+2026-12-03T10:38:23.9491958Z [36;1mfi[0m
+2026-12-03T10:38:23.9492138Z [36;1mif [[ ! -s "$out/.config" ]]; then[0m
+2026-12-03T10:38:23.9492466Z [36;1m  echo "kernel .config is unavailable; direct module build is not possible"[0m
+2026-12-03T10:38:23.9492804Z [36;1m  exit 0[0m
+2026-12-03T10:38:23.9492969Z [36;1mfi[0m
+2026-12-03T10:38:23.9493138Z [36;1mrm -rf "$module_src"[0m
+2026-12-03T10:38:23.9493388Z [36;1mcp -a "$GITHUB_WORKSPACE/kerneldriver" "$module_src"[0m
+2026-12-03T10:38:23.9493796Z [36;1mclang_file="$(find -L "$kernel_root/prebuilts-master/clang/host/linux-x86" \[0m
+2026-12-03T10:38:23.9494206Z [36;1m  "$kernel_root/prebuilts/clang/host/linux-x86" -type f -name clang \[0m
+2026-12-03T10:38:23.9494562Z [36;1m  -executable -print -quit 2>/dev/null || true)"[0m
+2026-12-03T10:38:23.9494835Z [36;1mif [[ -z "$clang_file" ]]; then[0m
+2026-12-03T10:38:23.9495139Z [36;1m  echo "::error::Android clang not found; refusing to use host clang"[0m
+2026-12-03T10:38:23.9495430Z [36;1m  exit 1[0m
+2026-12-03T10:38:23.9495599Z [36;1mfi[0m
+2026-12-03T10:38:23.9495784Z [36;1mclang_bin="$(dirname "$clang_file")"[0m
+2026-12-03T10:38:23.9496098Z [36;1mtool_path="$(find "$kernel_root/build/build-tools/path/linux-x86" \[0m
+2026-12-03T10:38:23.9496488Z [36;1m  "$kernel_root/build/kernel/build-tools/path/linux-x86" -maxdepth 0 \[0m
+2026-12-03T10:38:23.9496836Z [36;1m  -type d -print -quit 2>/dev/null || true)"[0m
+2026-12-03T10:38:23.9497150Z [36;1mif [[ -n "$tool_path" ]]; then export PATH="$tool_path:$PATH"; fi[0m
+2026-12-03T10:38:23.9497445Z [36;1mexport PATH="$clang_bin:$PATH"[0m
+2026-12-03T10:38:23.9497682Z [36;1mecho "clang=$(command -v clang)"[0m
+2026-12-03T10:38:23.9497908Z [36;1mclang --version[0m
+2026-12-03T10:38:23.9498182Z [36;1mkernelrelease="$(make -s -C "$kernel_root/common" O="$out" \[0m
+2026-12-03T10:38:23.9498504Z [36;1m  ARCH=arm64 LLVM=1 LLVM_IAS=1 kernelrelease)"[0m
+2026-12-03T10:38:23.9498882Z [36;1mecho "kernelrelease=$kernelrelease"[0m
+2026-12-03T10:38:23.9499306Z [36;1mif [[ "$kernelrelease" == *-dirty ]]; then[0m
+2026-12-03T10:38:23.9499673Z [36;1m  echo "::error::kernelrelease contains -dirty; refusing to package a mismatched module"[0m
+2026-12-03T10:38:23.9500020Z [36;1m  exit 1[0m
+2026-12-03T10:38:23.9500187Z [36;1mfi[0m
+2026-12-03T10:38:23.9500407Z [36;1mmake -C "$kernel_root/common" O="$out" M="$module_src" \[0m
+2026-12-03T10:38:23.9500706Z [36;1m  ARCH=arm64 LLVM=1 LLVM_IAS=1 modules \[0m
+2026-12-03T10:38:23.9501004Z [36;1m  2>&1 | tee -a "$GITHUB_WORKSPACE/build-android13-5.15.log"[0m
+2026-12-03T10:38:23.9573843Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-03T10:38:23.9574151Z ##[endgroup]
+2026-12-03T10:38:23.9797710Z clang=/home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/prebuilts/clang/host/linux-x86/clang-r450784e/bin/clang
+2026-12-03T10:38:23.9848938Z Android (8508608, based on r450784e) clang version 14.0.7 (https://android.googlesource.com/toolchain/llvm-project 4c603efb0cca074e9238af8b4106c30add4418f6)
+2026-12-03T10:38:23.9849571Z Target: x86_64-unknown-linux-gnu
+2026-12-03T10:38:24.0666180Z Thread model: posix
+2026-12-03T10:38:24.0667106Z InstalledDir: /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/prebuilts/clang/host/linux-x86/clang-r450784e/bin
+2026-12-03T10:38:24.2382401Z kernelrelease=5.15.223-gbd343994e82a
+2026-12-03T10:38:24.2403540Z make: Entering directory '/home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common'
+2026-12-03T10:38:24.2441364Z make[1]: Entering directory '/home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android13-5.15/common'
+2026-12-03T10:38:24.6053809Z   CC [M]  /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android13-5.15/common/driver-src/entry.o
+2026-12-03T10:38:24.9434128Z   CC [M]  /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android13-5.15/common/driver-src/kallsyms.o
+2026-12-03T10:38:25.1894718Z   CC [M]  /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android13-5.15/common/driver-src/sensor.o
+2026-12-03T10:38:25.4631341Z   CC [M]  /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android13-5.15/common/driver-src/ptrace_spoof.o
+2026-12-03T10:38:25.7314659Z   CC [M]  /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android13-5.15/common/driver-src/shadow.o
+2026-12-03T10:38:26.0182746Z   CC [M]  /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android13-5.15/common/driver-src/hwbreak.o
+2026-12-03T10:38:26.3112408Z   CC [M]  /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android13-5.15/common/driver-src/hide_gpu.o
+2026-12-03T10:38:26.5303649Z   AR [M]  /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android13-5.15/common/driver-src/qpnp_lcdb_dbg.o
+2026-12-03T10:38:26.5409059Z   LTO [M] /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android13-5.15/common/driver-src/qpnp_lcdb_dbg.lto.o
+2026-12-03T10:38:26.7351048Z   MODPOST /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android13-5.15/common/driver-src/Module.symvers
+2026-12-03T10:38:26.7447566Z   CC [M]  /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android13-5.15/common/driver-src/qpnp_lcdb_dbg.mod.o
+2026-12-03T10:38:26.9335033Z   LD [M]  /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android13-5.15/common/driver-src/qpnp_lcdb_dbg.ko
+2026-12-03T10:38:26.9569677Z   BTF [M] /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android13-5.15/common/driver-src/qpnp_lcdb_dbg.ko
+2026-12-03T10:38:27.0473807Z make[1]: Leaving directory '/home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android13-5.15/common'
+2026-12-03T10:38:27.0476037Z make: Leaving directory '/home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common'

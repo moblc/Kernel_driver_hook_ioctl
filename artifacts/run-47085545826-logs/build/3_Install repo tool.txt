@@ -1,0 +1,12 @@
+﻿2026-12-03T10:23:29.0100927Z ##[group]Run curl https://storage.googleapis.com/git-repo-downloads/repo > /usr/local/bin/repo
+2026-12-03T10:23:29.0103258Z [36;1mcurl https://storage.googleapis.com/git-repo-downloads/repo > /usr/local/bin/repo[0m
+2026-12-03T10:23:29.0104838Z [36;1mchmod a+x /usr/local/bin/repo [0m
+2026-12-03T10:23:29.0137968Z shell: /usr/bin/bash -e {0}
+2026-12-03T10:23:29.0138980Z ##[endgroup]
+2026-12-03T10:23:29.0294306Z   % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+2026-12-03T10:23:29.0296148Z                                  Dload  Upload  Total   Spent   Left   Speed
+2026-12-03T10:23:29.0297082Z 
+2026-12-03T10:23:29.1174019Z   0      0   0      0   0      0      0      0                              0
+2026-12-03T10:23:29.1176105Z 100  47710 100  47710   0      0 527.2k      0                              0
+2026-12-03T10:23:29.1177779Z 100  47710 100  47710   0      0 526.8k      0                              0
+2026-12-03T10:23:29.1179485Z 100  47710 100  47710   0      0 526.4k      0                              0

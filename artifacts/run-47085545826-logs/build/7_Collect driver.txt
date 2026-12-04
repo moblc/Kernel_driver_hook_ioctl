@@ -1,0 +1,20 @@
+﻿2026-12-03T10:38:27.0510672Z ##[group]Run set -euo pipefail
+2026-12-03T10:38:27.0510961Z [36;1mset -euo pipefail[0m
+2026-12-03T10:38:27.0511311Z [36;1msrc="android-kernel/out/android13-5.15/common/driver-src/qpnp_lcdb_dbg.ko"[0m
+2026-12-03T10:38:27.0511664Z [36;1mif [[ ! -s "$src" ]]; then[0m
+2026-12-03T10:38:27.0511983Z [36;1m  src="$(find android-kernel/out android-kernel/common/drivers/kerneldriver \[0m
+2026-12-03T10:38:27.0512411Z [36;1m    -type f -name qpnp_lcdb_dbg.ko -size +0c -print -quit 2>/dev/null)"[0m
+2026-12-03T10:38:27.0512708Z [36;1mfi[0m
+2026-12-03T10:38:27.0512897Z [36;1mif [[ -z "$src" || ! -s "$src" ]]; then[0m
+2026-12-03T10:38:27.0513145Z [36;1m  echo "::error::目标 ko 未生成或为空"[0m
+2026-12-03T10:38:27.0513368Z [36;1m  exit 1[0m
+2026-12-03T10:38:27.0513557Z [36;1mfi[0m
+2026-12-03T10:38:27.0513738Z [36;1mdst="artifacts/android13-5.15"[0m
+2026-12-03T10:38:27.0513968Z [36;1mmkdir -p "$dst"[0m
+2026-12-03T10:38:27.0514185Z [36;1mcp "$src" "$dst/qpnp_lcdb_dbg.ko"[0m
+2026-12-03T10:38:27.0514572Z [36;1mif command -v llvm-strip >/dev/null 2>&1; then llvm-strip --strip-debug "$dst/qpnp_lcdb_dbg.ko"; fi[0m
+2026-12-03T10:38:27.0515172Z [36;1mif command -v llvm-objcopy >/dev/null 2>&1; then llvm-objcopy --remove-section=.comment "$dst/qpnp_lcdb_dbg.ko"; fi[0m
+2026-12-03T10:38:27.0515614Z [36;1msha256sum "$dst/qpnp_lcdb_dbg.ko"[0m
+2026-12-03T10:38:27.0544086Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-03T10:38:27.0544370Z ##[endgroup]
+2026-12-03T10:38:27.0662433Z 6fc85d497ea09d82b6e16bf42471601654c97581ffe86d5670cd441c65080bed  artifacts/android13-5.15/qpnp_lcdb_dbg.ko

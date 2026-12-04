@@ -1,0 +1,7 @@
+﻿2026-12-03T10:25:12.6945910Z ##[group]Run cd android-kernel
+2026-12-03T10:25:12.6946294Z [36;1mcd android-kernel[0m
+2026-12-03T10:25:12.6946593Z [36;1m# 仅构建驱动时跳过依赖用户态 libc 头文件的 UAPI 测试。[0m
+2026-12-03T10:25:12.6947081Z [36;1mcp common/arch/arm64/configs/gki_defconfig "$GITHUB_WORKSPACE/gki_defconfig.5.4.orig"[0m
+2026-12-03T10:25:12.6947702Z [36;1msed -i '/^CONFIG_UAPI_HEADER_TEST=y$/d' common/arch/arm64/configs/gki_defconfig[0m
+2026-12-03T10:25:12.6981979Z shell: /usr/bin/bash -e {0}
+2026-12-03T10:25:12.6982257Z ##[endgroup]

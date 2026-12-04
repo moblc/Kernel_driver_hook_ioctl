@@ -1,0 +1,73 @@
+﻿2026-12-03T10:23:28.0724363Z ##[group]Run actions/checkout@v4
+2026-12-03T10:23:28.0725445Z with:
+2026-12-03T10:23:28.0725990Z   repository: moblc/Kernel_driver_hook_ioctl
+2026-12-03T10:23:28.0729969Z   token: ***
+2026-12-03T10:23:28.0730507Z   ssh-strict: true
+2026-12-03T10:23:28.0731166Z   ssh-user: git
+2026-12-03T10:23:28.0731660Z   persist-credentials: true
+2026-12-03T10:23:28.0732199Z   clean: true
+2026-12-03T10:23:28.0732678Z   sparse-checkout-cone-mode: true
+2026-12-03T10:23:28.0733253Z   fetch-depth: 1
+2026-12-03T10:23:28.0733729Z   fetch-tags: false
+2026-12-03T10:23:28.0734220Z   show-progress: true
+2026-12-03T10:23:28.0734775Z   lfs: false
+2026-12-03T10:23:28.0735237Z   submodules: false
+2026-12-03T10:23:28.0735767Z   set-safe-directory: true
+2026-12-03T10:23:28.0736546Z   allow-unsafe-pr-checkout: false
+2026-12-03T10:23:28.0737454Z ##[endgroup]
+2026-12-03T10:23:28.3894227Z Syncing repository: moblc/Kernel_driver_hook_ioctl
+2026-12-03T10:23:28.3897496Z ##[group]Getting Git version info
+2026-12-03T10:23:28.3899180Z Working directory is '/home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl'
+2026-12-03T10:23:28.3901727Z [command]/usr/bin/git version
+2026-12-03T10:23:28.3934638Z git version 2.56.1
+2026-12-03T10:23:28.3965224Z ##[endgroup]
+2026-12-03T10:23:28.3979118Z Temporarily overriding HOME='/home/runner/work/_temp/63cd6263-c65c-44bc-8945-17757b42233f' before making global git config changes
+2026-12-03T10:23:28.3981976Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-03T10:23:28.3986074Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl
+2026-12-03T10:23:28.4061089Z Deleting the contents of '/home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl'
+2026-12-03T10:23:28.4066787Z ##[group]Initializing the repository
+2026-12-03T10:23:28.4072495Z [command]/usr/bin/git init /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl
+2026-12-03T10:23:28.4206586Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-03T10:23:28.4208855Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-03T10:23:28.4210557Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-03T10:23:28.4212100Z hint: call:
+2026-12-03T10:23:28.4213023Z hint:
+2026-12-03T10:23:28.4214022Z hint: 	git config --global init.defaultBranch <name>
+2026-12-03T10:23:28.4215194Z hint:
+2026-12-03T10:23:28.4216229Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-03T10:23:28.4218036Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-03T10:23:28.4219467Z hint:
+2026-12-03T10:23:28.4220239Z hint: 	git branch -m <name>
+2026-12-03T10:23:28.4221351Z hint:
+2026-12-03T10:23:28.4222478Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-03T10:23:28.4225049Z Initialized empty Git repository in /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/.git/
+2026-12-03T10:23:28.4239266Z [command]/usr/bin/git remote add origin https://github.com/moblc/Kernel_driver_hook_ioctl
+2026-12-03T10:23:28.4315045Z ##[endgroup]
+2026-12-03T10:23:28.4316674Z ##[group]Disabling automatic garbage collection
+2026-12-03T10:23:28.4318615Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-03T10:23:28.4374150Z ##[endgroup]
+2026-12-03T10:23:28.4375629Z ##[group]Setting up auth
+2026-12-03T10:23:28.4377508Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-03T10:23:28.4417240Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-03T10:23:28.4968095Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-03T10:23:28.5007311Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-03T10:23:28.5281590Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-03T10:23:28.5319225Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-03T10:23:28.5591837Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-03T10:23:28.5632884Z ##[endgroup]
+2026-12-03T10:23:28.5634599Z ##[group]Fetching the repository
+2026-12-03T10:23:28.5644726Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +1db7d638640f26566ff683b0b59966e0b7045cc4:refs/remotes/origin/dev-gt
+2026-12-03T10:23:28.7879860Z From https://github.com/moblc/Kernel_driver_hook_ioctl
+2026-12-03T10:23:28.7882389Z  * [new ref]         1db7d638640f26566ff683b0b59966e0b7045cc4 -> origin/dev-gt
+2026-12-03T10:23:28.7888081Z ##[endgroup]
+2026-12-03T10:23:28.7890559Z ##[group]Determining the checkout info
+2026-12-03T10:23:28.7893417Z ##[endgroup]
+2026-12-03T10:23:28.7897133Z [command]/usr/bin/git sparse-checkout disable
+2026-12-03T10:23:28.7953414Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-03T10:23:28.7986804Z ##[group]Checking out the ref
+2026-12-03T10:23:28.7991696Z [command]/usr/bin/git checkout --progress --force -B dev-gt refs/remotes/origin/dev-gt
+2026-12-03T10:23:28.8081451Z Switched to a new branch 'dev-gt'
+2026-12-03T10:23:28.8088907Z branch 'dev-gt' set up to track 'origin/dev-gt'.
+2026-12-03T10:23:28.8095882Z ##[endgroup]
+2026-12-03T10:23:28.8141117Z [command]/usr/bin/git log -1 --format=%H
+2026-12-03T10:23:28.8165749Z 1db7d638640f26566ff683b0b59966e0b7045cc4

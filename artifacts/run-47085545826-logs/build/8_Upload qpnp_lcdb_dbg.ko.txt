@@ -1,0 +1,23 @@
+﻿2026-12-03T10:38:27.0815206Z ##[group]Run actions/upload-artifact@v4
+2026-12-03T10:38:27.0815606Z with:
+2026-12-03T10:38:27.0815883Z   name: qpnp_lcdb_dbg-android13-5.15
+2026-12-03T10:38:27.0816308Z   path: artifacts/android13-5.15/qpnp_lcdb_dbg.ko
+2026-12-03T10:38:27.0816707Z   if-no-files-found: error
+2026-12-03T10:38:27.0817022Z   compression-level: 6
+2026-12-03T10:38:27.0817312Z   overwrite: false
+2026-12-03T10:38:27.0817593Z   include-hidden-files: false
+2026-12-03T10:38:27.0817906Z ##[endgroup]
+2026-12-03T10:38:27.2264069Z (node:120463) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-03T10:38:27.2264797Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-03T10:38:27.2307652Z With the provided path, there will be 1 file uploaded
+2026-12-03T10:38:27.2322817Z Artifact name is valid!
+2026-12-03T10:38:27.2339132Z Root directory input is valid!
+2026-12-03T10:38:27.7524640Z Beginning upload of artifact content to blob storage
+2026-12-03T10:38:27.8084270Z (node:120463) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-03T10:38:28.3749579Z Uploaded bytes 342784
+2026-12-03T10:38:28.4590309Z Finished uploading artifact content to blob storage!
+2026-12-03T10:38:28.4591110Z SHA256 digest of uploaded artifact zip is 61011721ce761104512e16243b351e04c8bc3da1fb922f69d423ae68aa04cb09
+2026-12-03T10:38:28.4591927Z Finalizing artifact upload
+2026-12-03T10:38:28.9111254Z Artifact qpnp_lcdb_dbg-android13-5.15.zip successfully finalized. Artifact ID 15709162100
+2026-12-03T10:38:28.9112396Z Artifact qpnp_lcdb_dbg-android13-5.15 has been successfully uploaded! Final size is 342784 bytes. Artifact ID is 15709162100
+2026-12-03T10:38:28.9117663Z Artifact download URL: https://github.com/moblc/Kernel_driver_hook_ioctl/actions/runs/47085545826/artifacts/15709162100

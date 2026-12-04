@@ -1,0 +1,26 @@
+﻿2026-12-03T11:04:36.0895281Z ##[group]Run actions/upload-artifact@v4
+2026-12-03T11:04:36.0895537Z with:
+2026-12-03T11:04:36.0895697Z   name: build-log-android11-5.4
+2026-12-03T11:04:36.0895895Z   path: build-android11-5.4.log
+2026-12-03T11:04:36.0896080Z   if-no-files-found: ignore
+2026-12-03T11:04:36.0896553Z   retention-days: 7
+2026-12-03T11:04:36.0896722Z   compression-level: 6
+2026-12-03T11:04:36.0896887Z   overwrite: false
+2026-12-03T11:04:36.0897046Z   include-hidden-files: false
+2026-12-03T11:04:36.0897224Z env:
+2026-12-03T11:04:36.0897395Z   KERNELRELEASE: 5.4.302-android11-2-g91d385eb2a41
+2026-12-03T11:04:36.0897610Z ##[endgroup]
+2026-12-03T11:04:36.2467676Z (node:124227) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-03T11:04:36.2468590Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-03T11:04:36.2509688Z With the provided path, there will be 1 file uploaded
+2026-12-03T11:04:36.2514004Z Artifact name is valid!
+2026-12-03T11:04:36.2544465Z Root directory input is valid!
+2026-12-03T11:04:36.5254720Z Beginning upload of artifact content to blob storage
+2026-12-03T11:04:36.5525972Z (node:124227) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-03T11:04:36.7688632Z Uploaded bytes 29584
+2026-12-03T11:04:36.8209104Z Finished uploading artifact content to blob storage!
+2026-12-03T11:04:36.8209806Z SHA256 digest of uploaded artifact zip is 1c2e24c4aef61bbc12fa3735f3241016ac2858c02499c2d49c239f17c8cfd790
+2026-12-03T11:04:36.8214871Z Finalizing artifact upload
+2026-12-03T11:04:37.1973091Z Artifact build-log-android11-5.4.zip successfully finalized. Artifact ID 15712480578
+2026-12-03T11:04:37.1974299Z Artifact build-log-android11-5.4 has been successfully uploaded! Final size is 29584 bytes. Artifact ID is 15712480578
+2026-12-03T11:04:37.1981668Z Artifact download URL: https://github.com/moblc/Kernel_driver_hook_ioctl/actions/runs/47090486116/artifacts/15712480578

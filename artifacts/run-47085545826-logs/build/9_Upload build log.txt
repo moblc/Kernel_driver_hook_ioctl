@@ -1,0 +1,24 @@
+﻿2026-12-03T10:38:28.9282450Z ##[group]Run actions/upload-artifact@v4
+2026-12-03T10:38:28.9282708Z with:
+2026-12-03T10:38:28.9282894Z   name: build-log-android13-5.15
+2026-12-03T10:38:28.9283284Z   path: build-android13-5.15.log
+2026-12-03T10:38:28.9283510Z   if-no-files-found: ignore
+2026-12-03T10:38:28.9283711Z   retention-days: 7
+2026-12-03T10:38:28.9283893Z   compression-level: 6
+2026-12-03T10:38:28.9284088Z   overwrite: false
+2026-12-03T10:38:28.9284273Z   include-hidden-files: false
+2026-12-03T10:38:28.9284478Z ##[endgroup]
+2026-12-03T10:38:29.0679876Z (node:120477) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-03T10:38:29.0680526Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-03T10:38:29.0721958Z With the provided path, there will be 1 file uploaded
+2026-12-03T10:38:29.0726728Z Artifact name is valid!
+2026-12-03T10:38:29.0727227Z Root directory input is valid!
+2026-12-03T10:38:29.4405965Z Beginning upload of artifact content to blob storage
+2026-12-03T10:38:29.4592161Z (node:120477) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-03T10:38:29.8205904Z Uploaded bytes 39473
+2026-12-03T10:38:29.9007388Z Finished uploading artifact content to blob storage!
+2026-12-03T10:38:29.9008437Z SHA256 digest of uploaded artifact zip is bbfd60710e932c326ff35c37472ba62db2be8f8d53ae1ea13ce0e051706f3e59
+2026-12-03T10:38:29.9009277Z Finalizing artifact upload
+2026-12-03T10:38:30.2861265Z Artifact build-log-android13-5.15.zip successfully finalized. Artifact ID 15708822612
+2026-12-03T10:38:30.2862240Z Artifact build-log-android13-5.15 has been successfully uploaded! Final size is 39473 bytes. Artifact ID is 15708822612
+2026-12-03T10:38:30.2867817Z Artifact download URL: https://github.com/moblc/Kernel_driver_hook_ioctl/actions/runs/47085545826/artifacts/15708822612

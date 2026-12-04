@@ -1,0 +1,161 @@
+﻿2026-12-03T10:41:40.0162705Z ##[group]Run set -o pipefail
+2026-12-03T10:41:40.0163175Z [36;1mset -o pipefail[0m
+2026-12-03T10:41:40.0163475Z [36;1mkernel_root="$GITHUB_WORKSPACE/android-kernel"[0m
+2026-12-03T10:41:40.0163842Z [36;1mout="$kernel_root/out/android12-5.10/common"[0m
+2026-12-03T10:41:40.0164162Z [36;1mmodule_src="$out/driver-src"[0m
+2026-12-03T10:41:40.0164449Z [36;1mmodule="$module_src/qpnp_lcdb_dbg.ko"[0m
+2026-12-03T10:41:40.0164831Z [36;1mif [[ -s "$module" ]]; then[0m
+2026-12-03T10:41:40.0165154Z [36;1m  echo "driver already exists: $module"[0m
+2026-12-03T10:41:40.0165435Z [36;1m  exit 0[0m
+2026-12-03T10:41:40.0165624Z [36;1mfi[0m
+2026-12-03T10:41:40.0165836Z [36;1mif [[ ! -s "$out/.config" ]]; then[0m
+2026-12-03T10:41:40.0166238Z [36;1m  echo "kernel .config is unavailable; direct module build is not possible"[0m
+2026-12-03T10:41:40.0166643Z [36;1m  exit 0[0m
+2026-12-03T10:41:40.0166836Z [36;1mfi[0m
+2026-12-03T10:41:40.0167029Z [36;1mrm -rf "$module_src"[0m
+2026-12-03T10:41:40.0167331Z [36;1mcp -a "$GITHUB_WORKSPACE/kerneldriver" "$module_src"[0m
+2026-12-03T10:41:40.0167937Z [36;1mclang_file="$(find -L "$kernel_root/prebuilts-master/clang/host/linux-x86" \[0m
+2026-12-03T10:41:40.0168495Z [36;1m  "$kernel_root/prebuilts/clang/host/linux-x86" -type f -name clang \[0m
+2026-12-03T10:41:40.0168956Z [36;1m  -executable -print -quit 2>/dev/null || true)"[0m
+2026-12-03T10:41:40.0169284Z [36;1mif [[ -z "$clang_file" ]]; then[0m
+2026-12-03T10:41:40.0169655Z [36;1m  echo "::error::Android clang not found; refusing to use host clang"[0m
+2026-12-03T10:41:40.0170027Z [36;1m  exit 1[0m
+2026-12-03T10:41:40.0170222Z [36;1mfi[0m
+2026-12-03T10:41:40.0170436Z [36;1mclang_bin="$(dirname "$clang_file")"[0m
+2026-12-03T10:41:40.0170830Z [36;1mtool_path="$(find "$kernel_root/build/build-tools/path/linux-x86" \[0m
+2026-12-03T10:41:40.0171331Z [36;1m  "$kernel_root/build/kernel/build-tools/path/linux-x86" -maxdepth 0 \[0m
+2026-12-03T10:41:40.0171767Z [36;1m  -type d -print -quit 2>/dev/null || true)"[0m
+2026-12-03T10:41:40.0172311Z [36;1mif [[ -n "$tool_path" ]]; then export PATH="$tool_path:$PATH"; fi[0m
+2026-12-03T10:41:40.0172693Z [36;1mexport PATH="$clang_bin:$PATH"[0m
+2026-12-03T10:41:40.0172979Z [36;1mecho "clang=$(command -v clang)"[0m
+2026-12-03T10:41:40.0173441Z [36;1mclang --version[0m
+2026-12-03T10:41:40.0173773Z [36;1mkernelrelease="$(make -s -C "$kernel_root/common" O="$out" \[0m
+2026-12-03T10:41:40.0174180Z [36;1m  ARCH=arm64 LLVM=1 LLVM_IAS=1 kernelrelease)"[0m
+2026-12-03T10:41:40.0174514Z [36;1mecho "kernelrelease=$kernelrelease"[0m
+2026-12-03T10:41:40.0174827Z [36;1mif [[ "$kernelrelease" == *-dirty ]]; then[0m
+2026-12-03T10:41:40.0175398Z [36;1m  echo "::error::kernelrelease contains -dirty; refusing to package a mismatched module"[0m
+2026-12-03T10:41:40.0175856Z [36;1m  exit 1[0m
+2026-12-03T10:41:40.0176044Z [36;1mfi[0m
+2026-12-03T10:41:40.0176307Z [36;1mmake -C "$kernel_root/common" O="$out" M="$module_src" \[0m
+2026-12-03T10:41:40.0176674Z [36;1m  ARCH=arm64 LLVM=1 LLVM_IAS=1 modules \[0m
+2026-12-03T10:41:40.0177038Z [36;1m  2>&1 | tee -a "$GITHUB_WORKSPACE/build-android12-5.10.log"[0m
+2026-12-03T10:41:40.3628377Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-03T10:41:40.3628757Z ##[endgroup]
+2026-12-03T10:41:40.3883042Z clang=/home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/prebuilts-master/clang/host/linux-x86/clang-r383902/bin/clang
+2026-12-03T10:41:40.3950180Z Android (6443078 based on r383902) clang version 11.0.1 (https://android.googlesource.com/toolchain/llvm-project b397f81060ce6d701042b782172ed13bee898b79)
+2026-12-03T10:41:40.3951381Z Target: x86_64-unknown-linux-gnu
+2026-12-03T10:41:40.3951809Z Thread model: posix
+2026-12-03T10:41:40.3953065Z InstalledDir: /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/prebuilts-master/clang/host/linux-x86/clang-r383902/bin
+2026-12-03T10:41:41.2998830Z kernelrelease=5.10.272-g8a41a3175149
+2026-12-03T10:41:41.3021587Z make: Entering directory '/home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common'
+2026-12-03T10:41:41.3064387Z make[1]: Entering directory '/home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android12-5.10/common'
+2026-12-03T10:41:41.7549949Z   CC [M]  /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android12-5.10/common/driver-src/entry.o
+2026-12-03T10:41:41.7884653Z In file included from /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android12-5.10/common/driver-src/entry.c:1:
+2026-12-03T10:41:41.7886545Z In file included from /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/include/linux/module.h:12:
+2026-12-03T10:41:41.7888211Z In file included from /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/include/linux/list.h:9:
+2026-12-03T10:41:41.7889895Z In file included from /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/include/linux/kernel.h:12:
+2026-12-03T10:41:41.7891631Z In file included from /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/include/linux/bitops.h:31:
+2026-12-03T10:41:41.7893612Z In file included from /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/bitops.h:26:
+2026-12-03T10:41:41.7895446Z In file included from /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/include/asm-generic/bitops/atomic.h:5:
+2026-12-03T10:41:41.7897198Z In file included from /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/include/linux/atomic.h:7:
+2026-12-03T10:41:41.7898921Z In file included from /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic.h:16:
+2026-12-03T10:41:41.7900717Z In file included from /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/cmpxchg.h:14:
+2026-12-03T10:41:41.7902794Z In file included from /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/lse.h:16:
+2026-12-03T10:41:41.7905108Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:364:1: error: unknown register name 'x0' in asm
+2026-12-03T10:41:41.7906508Z __CMPXCHG_CASE(w, b,     ,  8,   )
+2026-12-03T10:41:41.7906945Z ^
+2026-12-03T10:41:41.7908129Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:346:33: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7913583Z         register unsigned long x0 asm ("x0") = (unsigned long)ptr;      \
+2026-12-03T10:41:41.7914088Z                                        ^
+2026-12-03T10:41:41.7914838Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:364:1: error: unknown register name 'x1' in asm
+2026-12-03T10:41:41.7916059Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:347:25: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7916902Z         register u##sz x1 asm ("x1") = old;                             \
+2026-12-03T10:41:41.7917241Z                                ^
+2026-12-03T10:41:41.7917935Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:364:1: error: unknown register name 'x2' in asm
+2026-12-03T10:41:41.7919119Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:348:25: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7919907Z         register u##sz x2 asm ("x2") = new;                             \
+2026-12-03T10:41:41.7920456Z                                ^
+2026-12-03T10:41:41.7921133Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:365:1: error: unknown register name 'x0' in asm
+2026-12-03T10:41:41.7921887Z __CMPXCHG_CASE(w, h,     , 16,   )
+2026-12-03T10:41:41.7922121Z ^
+2026-12-03T10:41:41.7922985Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:346:33: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7923814Z         register unsigned long x0 asm ("x0") = (unsigned long)ptr;      \
+2026-12-03T10:41:41.7924171Z                                        ^
+2026-12-03T10:41:41.7924870Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:365:1: error: unknown register name 'x1' in asm
+2026-12-03T10:41:41.7926043Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:347:25: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7926835Z         register u##sz x1 asm ("x1") = old;                             \
+2026-12-03T10:41:41.7927185Z                                ^
+2026-12-03T10:41:41.7927864Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:365:1: error: unknown register name 'x2' in asm
+2026-12-03T10:41:41.7929037Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:348:25: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7929818Z         register u##sz x2 asm ("x2") = new;                             \
+2026-12-03T10:41:41.7930135Z                                ^
+2026-12-03T10:41:41.7930809Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:366:1: error: unknown register name 'x0' in asm
+2026-12-03T10:41:41.7931529Z __CMPXCHG_CASE(w,  ,     , 32,   )
+2026-12-03T10:41:41.7931756Z ^
+2026-12-03T10:41:41.7932528Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:346:33: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7933505Z         register unsigned long x0 asm ("x0") = (unsigned long)ptr;      \
+2026-12-03T10:41:41.7933870Z                                        ^
+2026-12-03T10:41:41.7934577Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:366:1: error: unknown register name 'x1' in asm
+2026-12-03T10:41:41.7935755Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:347:25: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7936547Z         register u##sz x1 asm ("x1") = old;                             \
+2026-12-03T10:41:41.7936883Z                                ^
+2026-12-03T10:41:41.7937565Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:366:1: error: unknown register name 'x2' in asm
+2026-12-03T10:41:41.7938732Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:348:25: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7939509Z         register u##sz x2 asm ("x2") = new;                             \
+2026-12-03T10:41:41.7939830Z                                ^
+2026-12-03T10:41:41.7940512Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:367:1: error: unknown register name 'x0' in asm
+2026-12-03T10:41:41.7941233Z __CMPXCHG_CASE(x,  ,     , 64,   )
+2026-12-03T10:41:41.7941465Z ^
+2026-12-03T10:41:41.7942096Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:346:33: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7943187Z         register unsigned long x0 asm ("x0") = (unsigned long)ptr;      \
+2026-12-03T10:41:41.7943546Z                                        ^
+2026-12-03T10:41:41.7944251Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:367:1: error: unknown register name 'x1' in asm
+2026-12-03T10:41:41.7945429Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:347:25: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7946215Z         register u##sz x1 asm ("x1") = old;                             \
+2026-12-03T10:41:41.7946533Z                                ^
+2026-12-03T10:41:41.7947207Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:367:1: error: unknown register name 'x2' in asm
+2026-12-03T10:41:41.7948374Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:348:25: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7949168Z         register u##sz x2 asm ("x2") = new;                             \
+2026-12-03T10:41:41.7949482Z                                ^
+2026-12-03T10:41:41.7950152Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:368:1: error: unknown register name 'x0' in asm
+2026-12-03T10:41:41.7950881Z __CMPXCHG_CASE(w, b, acq_,  8,  a, "memory")
+2026-12-03T10:41:41.7951141Z ^
+2026-12-03T10:41:41.7951778Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:346:33: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7952702Z         register unsigned long x0 asm ("x0") = (unsigned long)ptr;      \
+2026-12-03T10:41:41.7953054Z                                        ^
+2026-12-03T10:41:41.7953751Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:368:1: error: unknown register name 'x1' in asm
+2026-12-03T10:41:41.7955041Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:347:25: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7955823Z         register u##sz x1 asm ("x1") = old;                             \
+2026-12-03T10:41:41.7956147Z                                ^
+2026-12-03T10:41:41.7956827Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:368:1: error: unknown register name 'x2' in asm
+2026-12-03T10:41:41.7957983Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:348:25: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7958808Z         register u##sz x2 asm ("x2") = new;                             \
+2026-12-03T10:41:41.7959141Z                                ^
+2026-12-03T10:41:41.7959824Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:369:1: error: unknown register name 'x0' in asm
+2026-12-03T10:41:41.7960570Z __CMPXCHG_CASE(w, h, acq_, 16,  a, "memory")
+2026-12-03T10:41:41.7960830Z ^
+2026-12-03T10:41:41.7961468Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:346:33: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7962373Z         register unsigned long x0 asm ("x0") = (unsigned long)ptr;      \
+2026-12-03T10:41:41.7962724Z                                        ^
+2026-12-03T10:41:41.7963425Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:369:1: error: unknown register name 'x1' in asm
+2026-12-03T10:41:41.7964718Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:347:25: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7965504Z         register u##sz x1 asm ("x1") = old;                             \
+2026-12-03T10:41:41.7965828Z                                ^
+2026-12-03T10:41:41.7966520Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:369:1: error: unknown register name 'x2' in asm
+2026-12-03T10:41:41.7967696Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:348:25: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7968490Z         register u##sz x2 asm ("x2") = new;                             \
+2026-12-03T10:41:41.7968833Z                                ^
+2026-12-03T10:41:41.7969519Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:370:1: error: unknown register name 'x0' in asm
+2026-12-03T10:41:41.7970254Z __CMPXCHG_CASE(w,  , acq_, 32,  a, "memory")
+2026-12-03T10:41:41.7970515Z ^
+2026-12-03T10:41:41.7971144Z /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/arch/arm64/include/asm/atomic_lse.h:346:33: note: expanded from macro '__CMPXCHG_CASE'
+2026-12-03T10:41:41.7971952Z         register unsigned long x0 asm ("x0") = (unsigned long)ptr;      \
+2026-12-03T10:41:41.7972405Z                                        ^
+2026-12-03T10:41:41.7972746Z fatal error: too many errors emitted, stopping now [-ferror-limit=]
+2026-12-03T10:41:42.1645130Z 20 errors generated.
+2026-12-03T10:41:42.1686021Z make[2]: *** [/home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/scripts/Makefile.build:273: /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android12-5.10/common/driver-src/entry.o] Error 1
+2026-12-03T10:41:42.1689337Z make[1]: *** [/home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common/Makefile:1944: /home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android12-5.10/common/driver-src] Error 2
+2026-12-03T10:41:42.1691512Z make[1]: Leaving directory '/home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/out/android12-5.10/common'
+2026-12-03T10:41:42.1692786Z make: *** [Makefile:192: __sub-make] Error 2
+2026-12-03T10:41:42.1693721Z make: Leaving directory '/home/runner/work/Kernel_driver_hook_ioctl/Kernel_driver_hook_ioctl/android-kernel/common'
+2026-12-03T10:41:42.1711580Z ##[error]Process completed with exit code 2.
